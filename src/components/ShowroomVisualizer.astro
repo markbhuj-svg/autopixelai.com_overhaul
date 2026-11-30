@@ -33,6 +33,8 @@ const gallery = vehicles.map(({ id, name }) => {
 });
 const defaultPhotos = gallery[0].sets[0];
 const firstPhoto = defaultPhotos[0];
+const firstOriginal = Object.values(originals).find(({ src }) => src === firstPhoto?.src);
+const firstPreview = firstOriginal && await getImage({ src: firstOriginal, width: 960, format: 'webp', quality: 84 });
 ---
 
 <div class="visualizer" data-visualizer={JSON.stringify({ gallery, rooms, angles })}>
@@ -66,7 +68,10 @@ const firstPhoto = defaultPhotos[0];
   <div class="visualizer-gallery">
     <figure class="visualizer-figure">
       <div class="visualizer-stage">
-        <img data-stage-image src={firstPhoto?.src ?? rooms[0].src} width="1600" height="1200" loading="lazy" decoding="async" alt={firstPhoto ? 'BMW 5 Series, front three-quarter view in the warm studio' : rooms[0].name} />
+        <img data-stage-image src={firstPhoto?.src ?? rooms[0].src}
+          srcset={firstOriginal && firstPreview ? `${firstPreview.src} 960w, ${firstOriginal.src} ${firstOriginal.width}w` : undefined}
+          sizes="(max-width: 46rem) 74vw, min(63vw, 60rem)"
+          width="1600" height="1200" loading="lazy" decoding="async" alt={firstPhoto ? 'BMW 5 Series, front three-quarter view in the warm studio' : rooms[0].name} />
         <p class="stage-placeholder" data-placeholder hidden={Boolean(firstPhoto)}>Processed photo coming soon</p>
       </div>
       <figcaption class="visually-hidden" aria-live="polite" aria-atomic="true" data-caption>
@@ -103,6 +108,8 @@ const firstPhoto = defaultPhotos[0];
   const root = document.querySelector<HTMLElement>('[data-visualizer]')!;
   const { gallery, rooms, angles }: VisualizerData = JSON.parse(root.dataset.visualizer!);
   const stage = root.querySelector<HTMLImageElement>('[data-stage-image]')!;
+  const initialStageSource = stage.getAttribute('src');
+  const initialStageSrcset = stage.srcset;
   const placeholder = root.querySelector<HTMLElement>('[data-placeholder]')!;
   const caption = root.querySelector('[data-caption]')!;
   const thumbnails = root.querySelectorAll<HTMLImageElement>('.angle-content img');
@@ -121,7 +128,9 @@ const firstPhoto = defaultPhotos[0];
     const photo = photos[angleIndex];
     const description = `${vehicle.name} · ${room.name} · ${angle.name}`;
 
-    stage.src = photo?.src ?? room.src;
+    const source = photo?.src ?? room.src;
+    stage.srcset = source === initialStageSource ? initialStageSrcset : '';
+    stage.src = source;
     stage.alt = photo ? description : `${room.name} background`;
     placeholder.hidden = Boolean(photo);
     caption.textContent = photo ? description : `${description} · Processed photo coming soon`;

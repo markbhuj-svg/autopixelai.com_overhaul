@@ -1,4 +1,6 @@
 ---
+import { Image } from 'astro:assets';
+import captureSide from '../assets/photo-app/capture-side.webp';
 import SiteLayout from '../layouts/SiteLayout.astro';
 import { guidedSide, photoFramePath as framePath, photoWorkflow as steps } from '../photo-workflow';
 import { bookingUrl } from '../site';
@@ -21,7 +23,9 @@ const timelines = steps.flatMap(({ frames }) => frames.map(({ id }) => `--${id}`
           <a class="text-link" href="#capture-workflow">Explore the workflow ↓</a>
         </div>
       </div>
-      <img class="photo-hero-image" src={framePath(guidedSide.id)} width={guidedSide.width} height={guidedSide.height} alt={guidedSide.alt} fetchpriority="high" />
+      <Image class="photo-hero-image" src={captureSide} widths={[448, 672, 896]}
+        sizes="(max-width: 51rem) min(90vw, 51svh), min(53vw, 51svh)"
+        format="webp" quality={84} alt={guidedSide.alt} loading="eager" fetchpriority="high" />
     </div>
   </section>
 

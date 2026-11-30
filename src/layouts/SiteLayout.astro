@@ -18,6 +18,7 @@ const canonical = new URL(path, Astro.site);
 <html lang="en">
   <head>
     <meta charset="utf-8" />
+    {path === '/' && <link rel="preload" as="image" href="/media/hero-poster.webp" fetchpriority="high" />}
     <script is:inline>
       window.dataLayer = window.dataLayer || [];
       function gtag() {

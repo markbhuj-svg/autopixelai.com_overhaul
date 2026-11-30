@@ -29,7 +29,10 @@ const showroomAlt: Record<string, string> = publicShowroomImages;
       </div>
       <div class="hero-sample" data-showroom-slides={JSON.stringify(heroThemes.map(({ image }) => image))}
         role="img" aria-label="A black sedan shown in different virtual showroom settings">
-        <img src={firstHero.image} width={firstHero.width} height={firstHero.height} fetchpriority="high" alt={showroomAlt[firstHero.image]} draggable="false" />
+        <img src={firstHero.image}
+          srcset={`${firstHero.thumbnail} 480w, /media/showrooms/theme-119-960.webp 960w, ${firstHero.image} 1600w`}
+          sizes="(max-width: 51rem) 90vw, min(53vw, 51rem)"
+          width={firstHero.width} height={firstHero.height} fetchpriority="high" alt={showroomAlt[firstHero.image]} draggable="false" />
       </div>
     </div>
   </section>

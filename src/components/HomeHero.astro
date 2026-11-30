@@ -41,6 +41,11 @@ import { bookingUrl, campaignUrl } from '../site';
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     let activeIndex = 0;
     let rotation: number | undefined;
+    const playVideo = () => {
+      if (!video || reducedMotion.matches || document.readyState !== 'complete') return;
+      video.src ||= video.dataset.src!;
+      void video.play().catch(() => { /* Keep the poster if autoplay is blocked. */ });
+    };
     const showHeadline = (nextIndex: number) => {
       const animate = !reducedMotion.matches;
       phrases.forEach((phrase, index) => {
@@ -62,12 +67,10 @@ import { bookingUrl, campaignUrl } from '../site';
         showHeadline((activeIndex + 1) % phrases.length);
       }, 4000);
       document.body.dataset.homeMotion = 'playing';
-      if (video) {
-        video.src ||= video.dataset.src!;
-        void video.play().catch(() => { /* Keep the poster if autoplay is blocked. */ });
-      }
+      playVideo();
     };
 
+    window.addEventListener('load', playVideo, { once: true });
     reducedMotion.addEventListener('change', applyPreference);
     applyPreference();
   }
