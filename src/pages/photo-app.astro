@@ -7,15 +7,15 @@ import '../styles/product.css';
 const timelines = steps.flatMap(({ frames }) => frames.map(({ id }) => `--${id}`)).join(', ');
 ---
 <SiteLayout
-  title="Guided Car Photography App"
-  description="Scan the VIN, choose a showroom theme, and capture each angle with AutoPixelAI’s guided Photo App. Review the finished photos in one gallery."
+  title="Guided Car Photography App for Dealers"
+  description="A car dealership photography app with VIN scanning and on-screen guides. Choose a showroom theme, capture each angle, and review your finished photos."
   path="/photo-app/"
 >
   <section class="product-hero photo-hero">
     <div class="wrap photo-hero-layout">
       <div>
         <h1>From VIN scan<br />to <em>finished photos.</em></h1>
-        <p class="product-lead">A guided photo sequence your team can repeat for every vehicle on the lot.</p>
+        <p class="product-lead">Guided vehicle photography helps your team capture the same angles on every car.</p>
         <div class="product-actions">
           <a class="button" href={bookingUrl}>Book a demo <span class="arrow" aria-hidden="true"></span></a>
           <a class="text-link" href="#capture-workflow">Explore the workflow ↓</a>

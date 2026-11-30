@@ -33,6 +33,25 @@ const canonical = new URL(path, Astro.site);
     {noindex && <meta name="robots" content="noindex, nofollow, noimageindex" />}
     <link rel="canonical" href={canonical.href} />
     <title>{title} | AutoPixelAI</title>
+    {path === '/' && <script is:inline type="application/ld+json" set:html={JSON.stringify({
+      '@context': 'https://schema.org',
+      '@graph': [
+        {
+          '@type': 'Organization',
+          '@id': new URL('#organization', canonical).href,
+          name: 'AutoPixelAI',
+          url: canonical.href,
+          logo: new URL('/media/autopixelai-logo.webp', canonical).href,
+        },
+        {
+          '@type': 'WebSite',
+          '@id': new URL('#website', canonical).href,
+          name: 'AutoPixelAI',
+          url: canonical.href,
+          publisher: { '@id': new URL('#organization', canonical).href },
+        },
+      ],
+    })} />}
   </head>
   <body>
     <a class="skip-link button" href="#main">Skip to content</a>

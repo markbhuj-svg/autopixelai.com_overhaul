@@ -50,7 +50,7 @@ test('restored galleries and inventory retain their complete source sets', async
   }
 });
 
-test('production routes, aliases and image responses keep noindex', async (t) => {
+test('production routes preserve redirects and noindex policies', async (t) => {
   const child = spawn(process.execPath, ['server/index.mjs'], {
     env: { ...process.env, PORT: '0', NOINDEX: '', Autobg_API_KEY: '', DEMO_JOB_SECRET: '',
       GOOGLE_SMTP_USER: '', GOOGLE_SMTP_APP_PASSWORD: '', TURNSTILE_SITE_KEY: '', TURNSTILE_SECRET_KEY: '' },
@@ -66,6 +66,14 @@ test('production routes, aliases and image responses keep noindex', async (t) =>
       if (port) { clearTimeout(timeout); resolve(`http://127.0.0.1:${port}`); }
     });
   });
+  for (const method of ['GET', 'HEAD']) {
+    const legacy = await fetch(base + '/photo-app.html?utm_source=legacy%20link', { method, redirect: 'manual' });
+    assert.equal(legacy.status, 301);
+    assert.equal(legacy.headers.get('location'), '/photo-app/?utm_source=legacy%20link');
+  }
+  const photoApp = await fetch(base + '/photo-app/', { redirect: 'manual' });
+  assert.equal(photoApp.status, 200);
+  assert.equal(photoApp.headers.get('x-robots-tag'), null);
   for (const path of ['/SeeAll', '/ViewAll', '/vlp', '/vlp/vehicle-01/']) {
     const response = await fetch(base + path);
     assert.equal(response.status, 200, path);

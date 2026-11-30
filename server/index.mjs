@@ -51,6 +51,7 @@ app.use((req, res, next) => {
   next();
 });
 app.get('/healthz', (_req, res) => res.set('Cache-Control', 'no-store').json({ status: 'ok' }));
+app.get('/photo-app.html', (req, res) => res.redirect(301, '/photo-app/' + req.url.slice(req.path.length)));
 app.get('/BlackFriday', (_req, res) => res.sendFile('BlackFriday/index.html', { root: dist }));
 app.use('/_astro', express.static(fileURLToPath(new URL('../dist/_astro/', import.meta.url)), {
   maxAge: '1y', immutable: true, index: false, redirect: false,
