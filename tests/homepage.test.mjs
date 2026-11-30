@@ -23,7 +23,7 @@ test('the homepage renders its visualizer, booking path, and local media', async
   assert.match(heroVideo, /\bmuted\b/);
   assert.match(heroVideo, /\bloop\b/);
   assert.match(heroVideo, /\bplaysinline\b/);
-  for (const attribute of ['data-src', 'poster']) {
+  for (const attribute of ['data-src', 'data-mobile-src', 'poster']) {
     const source = heroVideo.match(new RegExp(`${attribute}="([^"]+)"`))?.[1];
     assert.ok(source);
     await access(new URL(`../dist${source}`, import.meta.url));
