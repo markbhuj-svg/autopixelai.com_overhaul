@@ -70,6 +70,7 @@ test('the homepage renders its visualizer, booking path, and local media', async
 
 test('the public showroom library uses the numbered SeeAll examples', async () => {
   const catalog = JSON.parse(await readFile(new URL('../src/data/client-showrooms.json', import.meta.url), 'utf8'));
+  const descriptions = JSON.parse(await readFile(new URL('../src/data/public-showroom-images.json', import.meta.url), 'utf8'));
   const page = await readFile(new URL('../dist/virtual-showrooms/index.html', import.meta.url), 'utf8');
   const themes = catalog.slides.slice(0, 120);
   const encoded = page.match(/data-showroom-slides="([^"]+)"/)?.[1];
@@ -87,6 +88,13 @@ test('the public showroom library uses the numbered SeeAll examples', async () =
   assert.doesNotMatch(grid, /gallery-filters|data-category|Daylight gallery/);
   assert.match(grid, /400\+ showroom themes/);
   assert.match(grid, /href="\/book-a-demo\/\?request=custom-background"/);
+  for (const [path, description] of Object.entries(descriptions)) {
+    const theme = themes.find(({ image }) => image === path);
+    assert.ok(theme, path);
+    const card = grid.split(`href="${path}"`)[1]?.split('</a>')[0];
+    assert.ok(card?.includes(`aria-label="Preview ${theme.label}. ${description}"`), path);
+    assert.ok(card?.includes(`alt="${description}"`), path);
+  }
 });
 
 test('the visualizer serves ten ordered processed views for all vehicle and background combinations', async () => {
@@ -234,6 +242,9 @@ test('the product routes are linked, render canonical URLs, and include their sa
     assert.ok(page.includes(`rel="canonical" href="https://www.autopixelai.com${path}"`));
     assert.ok(page.includes(`href="${path}" aria-current="page"`));
     assert.match(page, evidence);
+    const questionsId = slug === 'photo-app' ? 'photo-app-questions' : 'showroom-questions';
+    const faq = page.match(new RegExp(`<section[^>]*aria-labelledby="${questionsId}"[^>]*>(.*?)</section>`, 's'))?.[1] ?? '';
+    assert.equal([...faq.matchAll(/<details\b[^>]*>\s*<summary\b/g)].length, 3, path);
     if (slug === 'photo-app') {
       assert.doesNotMatch(page, /type="range"|<figcaption/);
       const steps = [...page.matchAll(/<li id="(scan-vin|select-theme|capture-images|delivered-results)"/g)].map(([, id]) => id);

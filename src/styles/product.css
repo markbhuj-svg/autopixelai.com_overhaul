@@ -38,6 +38,12 @@
   padding-block: clamp(3.5rem, 6vw, 6.5rem);
 }
 
+.product-questions { align-items: start; }
+.questions details { border-block-start: 1px solid var(--rule); }
+.questions details:last-child { border-block-end: 1px solid var(--rule); }
+.questions summary { padding: 0.9rem 0; cursor: pointer; font-weight: 650; }
+.questions details p { max-inline-size: 54ch; padding: 0 0 1rem 1.1rem; color: var(--muted); }
+
 .product-callout {
   padding-block: clamp(3rem, 5vw, 5rem);
   background: linear-gradient(var(--background), var(--panel) 40% 60%, var(--background));

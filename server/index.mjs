@@ -1,6 +1,7 @@
 import express from 'express';
 import { stat } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
+import publicShowroomImages from '../src/data/public-showroom-images.json' with { type: 'json' };
 import { createDemoHandler } from './demo.mjs';
 import { createLeadRoutes } from './leads.mjs';
 
@@ -20,7 +21,9 @@ app.use((req, res, next) => {
   catch { return res.sendStatus(400); }
   if (/^\/(?:seeall|viewall)(?:\.html)?(?:\/|$)/.test(path) ||
       /^\/(?:inventory|vlp)(?:\/|$)/.test(path) ||
-      /^\/assets\/client-(?:showrooms|comparison)\//.test(path)) {
+      /^\/assets\/client-comparison\//.test(path) ||
+      (path.startsWith('/assets/client-showrooms/') &&
+        !Object.hasOwn(publicShowroomImages, path.replace(/-thumb\.webp$/, '.webp')))) {
     res.set('X-Robots-Tag', 'noindex, nofollow, noimageindex');
   }
   const gallery = /^\/(seeall|viewall)(?:\.html)?\/?$/.exec(path);

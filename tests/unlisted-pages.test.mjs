@@ -3,6 +3,7 @@ import { readFile, access } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
 import { get } from 'node:http';
 import test from 'node:test';
+import publicShowroomImages from '../src/data/public-showroom-images.json' with { type: 'json' };
 
 const robots = 'noindex, nofollow, noimageindex';
 
@@ -91,17 +92,25 @@ test('production routes preserve redirects and noindex policies', async (t) => {
     assert.equal(response.headers.get('location'), canonical + '?ref=client');
     assert.equal(response.headers.get('x-robots-tag'), robots);
   }
-  const photo = await fetch(base + '/assets/client-showrooms/theme-001.webp');
+  for (const path of Object.keys(publicShowroomImages)) {
+    for (const asset of [path, path.replace(/\.webp$/, '-thumb.webp')]) {
+      const response = await fetch(base + asset, { method: 'HEAD' });
+      assert.equal(response.status, 200, asset);
+      assert.equal(response.headers.get('x-robots-tag'), null, asset);
+    }
+  }
+  const protectedImage = '/assets/client-showrooms/theme-121.webp';
+  const photo = await fetch(base + protectedImage);
   assert.equal(photo.status, 200);
   assert.equal(photo.headers.get('x-robots-tag'), robots);
   for (const path of ['/SeeAll', '/ViewAll', '/VLP', '/vlp/vehicle-02/',
-    '/assets/client-showrooms/theme-001.webp', '/assets/client-comparison/before-1.webp']) {
+    protectedImage, '/assets/client-showrooms/theme-002-thumb.webp', '/assets/client-comparison/before-1.webp']) {
     const head = await fetch(base + path, { method: 'HEAD' });
     assert.equal(head.status, 200);
     assert.equal(head.headers.get('x-robots-tag'), robots);
   }
   const cached = await new Promise((resolve, reject) => {
-    get(base + '/assets/client-showrooms/theme-001.webp', {
+    get(base + protectedImage, {
       headers: { 'If-None-Match': photo.headers.get('etag') },
     }, (response) => { response.resume(); resolve(response); }).on('error', reject);
   });
