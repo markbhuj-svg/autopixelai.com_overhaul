@@ -1,5 +1,6 @@
 ---
 import SiteLayout from '../../layouts/SiteLayout.astro';
+import DialogCornerClose from '../../components/DialogCornerClose.astro';
 import InventoryCard from '../../components/InventoryCard.astro';
 import vehicles from '../../data/inventory.json';
 import '../../styles/inventory.css';
@@ -34,13 +35,16 @@ const facts = [['Model year', vehicle.year], ['Make', vehicle.make], ['Trim', ve
             </a>
           ))}
         </nav>
-        <dialog class="photo-lightbox" id="vehicle-photo-gallery" closedby="any" aria-label={`${title} photo gallery`}>
-          <div class="lightbox-bar"><span role="status" data-lightbox-count></span><form method="dialog"><button class="button button-outline" autofocus>Close gallery</button></form></div>
-          <div class="lightbox-body"><div class="lightbox-stage">
-            <button class="gallery-arrow previous" type="button" aria-label="Previous photo" data-previous hidden><span class="gallery-chevron" aria-hidden="true"></span></button>
-            <div class="lightbox-photo" data-lightbox-photo></div>
-            <button class="gallery-arrow next" type="button" aria-label="Next photo" data-next hidden><span class="gallery-chevron" aria-hidden="true"></span></button>
-          </div></div>
+        <dialog class="photo-lightbox dialog-corner-shell" id="vehicle-photo-gallery" closedby="any" aria-label={`${title} photo gallery`}>
+          <div class="lightbox-panel">
+            <div class="lightbox-bar"><span role="status" data-lightbox-count></span></div>
+            <div class="lightbox-body"><div class="lightbox-stage">
+              <button class="gallery-arrow previous" type="button" aria-label="Previous photo" data-previous hidden><span class="gallery-chevron" aria-hidden="true"></span></button>
+              <div class="lightbox-photo" data-lightbox-photo></div>
+              <button class="gallery-arrow next" type="button" aria-label="Next photo" data-next hidden><span class="gallery-chevron" aria-hidden="true"></span></button>
+            </div></div>
+          </div>
+          <DialogCornerClose label="Close gallery" />
         </dialog>
       </section>
       <div class="vehicle-info">

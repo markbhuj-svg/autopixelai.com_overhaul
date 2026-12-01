@@ -9,10 +9,29 @@ const { label } = Astro.props;
   <button type="submit" aria-label={label} autofocus><span aria-hidden="true"></span></button>
 </form>
 
+<style is:global>
+  .dialog-corner-shell {
+    --close-size: 2.75rem;
+    --close-inset: 0.375rem;
+    --close-space: calc(var(--close-size) / 2 + var(--close-inset));
+    --dialog-panel-height: calc(100dvh - 1rem - 2 * var(--close-space));
+    max-block-size: calc(100dvh - 1rem);
+    padding: var(--close-space);
+    border: 0;
+    overflow: hidden;
+    background: transparent;
+    color: var(--text);
+  }
+
+  .dialog-corner-shell:modal,
+  .dialog-corner-shell::backdrop { overscroll-behavior: contain; }
+  .dialog-corner-shell::backdrop { overflow: hidden; }
+</style>
+
 <style>
   form {
     position: absolute;
-    inset-block-start: var(--close-top, var(--close-inset));
+    inset-block-start: var(--close-inset);
     inset-inline-end: var(--close-inset);
   }
   button {

@@ -1,13 +1,15 @@
-import { createHash, createCipheriv, createDecipheriv, randomBytes, randomUUID } from 'node:crypto';
+import { createHash, createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 import sharp from 'sharp';
+import { createDemoDelivery, qaWindow } from './demo-delivery.mjs';
 
-const api = 'https://apis.autobg.ai/public/api/v1/images/';
+const api = 'https://apis.autobg.ai/public/api/v1/';
 const maxImage = 15_000_000,
   life = 3600000,
-  wait = 120000;
+  wait = 120000,
+  uploadRetry = 60000;
 const formats = { jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
 const idPattern = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
-const unavailable = 'Image processing is unavailable right now. Please try again later.';
+const unavailable = 'Please try again in a moment.';
 const fault = (status, message, extra = {}) => Object.assign(new Error(message), { status, ...extra });
 
 function readBody(req) {
@@ -25,7 +27,7 @@ function readBody(req) {
     req.on('data', (chunk) => {
       if (finished) return;
       size += chunk.length;
-      if (size > maxImage + 65536) fail(fault(413, 'Choose one photo no larger than 15 MB.'));
+      if (size > maxImage + 65536) fail(fault(413, 'The submission is too large.'));
       else chunks.push(chunk);
     });
     req.once('end', () => {
@@ -53,10 +55,12 @@ async function parseImage(req) {
     throw fault(400, 'The upload could not be read. Choose the photo again.');
   }
   const image = form.get('image'),
-    id = form.get('submissionId');
+    id = form.get('submissionId'),
+    email = form.get('email');
   if (
     form.getAll('image').length !== 1 ||
     form.getAll('submissionId').length !== 1 ||
+    form.getAll('email').length > 1 ||
     typeof id !== 'string' ||
     !idPattern.test(id) ||
     !image ||
@@ -83,7 +87,9 @@ async function parseImage(req) {
     );
   }
   return {
-    id,
+    id: id.toLowerCase(),
+    email: typeof email === 'string' ? email.trim() : '',
+    source: form.get('source') === '/' ? '/' : '/try-it/',
     data,
     type: formats[format],
     extension: format === 'jpeg' ? 'jpg' : format,
@@ -97,6 +103,8 @@ export function createDemoHandler({
   now = Date.now,
   setTimer = setTimeout,
   clearTimer = clearTimeout,
+  deliver,
+  checkDomain,
 } = {}) {
   const key = env.Autobg_API_KEY || '',
     secret = env.DEMO_JOB_SECRET || '';
@@ -111,17 +119,19 @@ export function createDemoHandler({
   let closed = false,
     busy = false,
     pumpTimer = null,
-    blockedUntil = 0;
+    blockedUntil = 0,
+    uploadBlockedUntil = 0,
+    uploadTimer,
+    submitting = false,
+    showroomTemplate;
   const timer = (fn, ms) => {
     const handle = setTimer(fn, Math.min(2147483647, Math.max(0, ms)));
     handle?.unref?.();
     return handle;
   };
-  const snapshot = (job) => ({
-    state: job.state,
-    ...(job.state === 'ready' ? { imageUrl: job.imageUrl } : {}),
-    ...(job.message ? { message: job.message } : {}),
-  });
+  const delivery = enabled ? createDemoDelivery({
+    env, now, timer, clearTimer, seal, unseal, fetchImpl, deliver, checkDomain,
+  }) : undefined;
   const reply = (res, status, body) => {
     if (!res.destroyed)
       res
@@ -139,60 +149,41 @@ export function createDemoHandler({
     const data = Buffer.concat([cipher.update(JSON.stringify(payload), 'utf8'), cipher.final()]);
     return Buffer.concat([iv, cipher.getAuthTag(), data]).toString('base64url');
   }
-  function open(receipt) {
-    let data;
+  function unseal(receipt) {
     try {
       if (!/^[a-z0-9_-]{40,1024}$/i.test(receipt)) throw new Error();
       const packed = Buffer.from(receipt, 'base64url');
       if (packed.toString('base64url') !== receipt) throw new Error();
       const decipher = createDecipheriv('aes-256-gcm', encryptionKey, packed.subarray(0, 12));
       decipher.setAuthTag(packed.subarray(12, 28));
-      data = JSON.parse(Buffer.concat([decipher.update(packed.subarray(28)), decipher.final()]).toString());
-      if (
-        !idPattern.test(data.id) ||
-        !/^\d{1,30}$/.test(data.batchID) ||
-        !Number.isSafeInteger(data.acceptedAt) ||
-        data.acceptedAt > now() + 30000 ||
-        data.expiresAt !== data.acceptedAt + life
-      )
-        throw new Error();
-    } catch {
-      throw fault(404, 'This result link is invalid.');
-    }
-    if (data.expiresAt <= now()) throw fault(410, 'This result link has expired.');
-    return data;
+      return JSON.parse(Buffer.concat([decipher.update(packed.subarray(28)), decipher.final()]).toString());
+    } catch { return undefined; }
   }
-  function publish(job) {
-    const body = `data: ${JSON.stringify(snapshot(job))}\n\n`;
-    for (const res of job.listeners) {
-      if (!res.destroyed) res.write(body);
-      if (job.state !== 'processing') res.end();
-    }
-    if (job.state !== 'processing') {
-      clearTimer(job.timer);
-      clearTimer(job.deadlineTimer);
-      job.timer = null;
-    }
+  function finish(job) {
+    clearTimer(job.timer);
+    clearTimer(job.deadlineTimer);
+    jobs.delete(job.id);
+    delivery.finish(job);
   }
-  function pause(job) {
-    if (job.state === 'processing') {
-      job.state = 'paused';
-      job.message = 'We haven’t received your result yet. Check this photo again without uploading it.';
-      publish(job);
-    }
+  function expire(job) {
+    job.state = 'failed';
+    job.message = 'We couldn’t finish this photo in time. Please try another photo or contact our team.';
+    finish(job);
   }
   async function provider(path, body, upload = false) {
     let response;
     try {
       response = await fetchImpl(api + path, {
         method: 'POST',
-        headers: { Authorization: key, ...(!upload ? { 'content-type': 'application/json' } : {}) },
+        headers: { Authorization: key, ...(!upload && body !== undefined ? { 'content-type': 'application/json' } : {}) },
         body: upload ? body : JSON.stringify(body),
         redirect: 'error',
         signal: AbortSignal.any([shutdown.signal, AbortSignal.timeout(upload ? 60000 : 10000)]),
       });
-    } catch {
-      throw fault(503, unavailable, { transient: true });
+    } catch (error) {
+      const connectionNotMade = ['ENOTFOUND', 'EAI_AGAIN', 'ECONNREFUSED', 'UND_ERR_CONNECT_TIMEOUT']
+        .includes(error.cause?.code);
+      throw fault(503, unavailable, { transient: true, rejected: connectionNotMade });
     }
     if (response.status === 429) {
       const raw = response.headers.get('retry-after'),
@@ -202,10 +193,14 @@ export function createDemoHandler({
         raw && Number.isFinite(seconds) ? seconds * 1000 : Number.isFinite(date) ? date - now() : 10000;
       throw fault(503, 'Processing is busy. We’ll check this photo again.', {
         transient: true,
+        rejected: true,
         retryAfter: Math.max(1000, delay),
       });
     }
-    if (!response.ok) throw fault(503, unavailable, { transient: response.status >= 500 });
+    if (!response.ok) {
+      const rejected = response.status >= 400 && response.status < 500 && ![408, 409].includes(response.status);
+      throw fault(503, unavailable, { transient: !upload, rejected });
+    }
     let text = '';
     try {
       for await (const chunk of response.body) {
@@ -221,8 +216,30 @@ export function createDemoHandler({
     } catch {
       throw fault(503, unavailable, { transient: true });
     }
-    if (!payload || payload.status !== true) throw fault(503, unavailable);
+    if (path === 'images/downloadImages-v2' && payload?.status === false &&
+      /^qa\/qc under process\.?$/i.test(payload.message?.trim?.() || '')) return null;
+    if (!payload || payload.status !== true) {
+      throw fault(503, unavailable, { transient: !upload, rejected: payload?.status === false });
+    }
     return payload;
+  }
+  function getShowroomTemplate() {
+    showroomTemplate ??= provider('templates/list').then(({ data }) => {
+      if (Array.isArray(data)) {
+        for (const name of ['390', 'bf2']) {
+          const matches = data.filter((template) => typeof template?.templateName === 'string' &&
+            template.templateName.trim().toLowerCase() === name);
+          if (matches.length === 1 && Number.isSafeInteger(matches[0].templateID) && matches[0].templateID > 0) {
+            return String(matches[0].templateID);
+          }
+        }
+      }
+      throw new Error('The selected showroom template was not found');
+    }).catch((error) => {
+      showroomTemplate = undefined;
+      throw error;
+    });
+    return showroomTemplate;
   }
   function resultUrl(value, batchID) {
     try {
@@ -246,7 +263,8 @@ export function createDemoHandler({
     }
   }
   async function retrieve(job) {
-    const payload = await provider('downloadImages-v2', { batchID: job.batchID });
+    const payload = await provider('images/downloadImages-v2', { batchID: job.batchID });
+    if (!payload) return { state: 'processing' };
     if (
       !Array.isArray(payload.data) ||
       payload.data.length !== 1 ||
@@ -263,7 +281,7 @@ export function createDemoHandler({
     if (image.isProcessed === true && image.isFailed === false)
       return { state: 'ready', imageUrl: resultUrl(image.s3Url, job.batchID) };
     if (image.isProcessed === false && image.isFailed === false)
-      return { state: now() >= job.deadline ? 'paused' : 'processing' };
+      return { state: 'processing' };
     throw fault(503, unavailable, { transient: true });
   }
   async function pump() {
@@ -280,57 +298,46 @@ export function createDemoHandler({
           }, delay);
           break;
         }
-        const entry = queue.shift(),
-          { job, manual, resolve } = entry;
-        if (job.expiresAt <= now() || (!manual && now() >= job.deadline)) {
-          pause(job);
-          resolve(snapshot(job));
+        const { job, resolve } = queue.shift();
+        if (job.state !== 'processing') {
+          resolve();
           continue;
         }
         calls.push(now());
         try {
           const result = await retrieve(job);
-          Object.assign(job, result);
-          if (!result.message) job.message = '';
-          job.failures = 0;
+          if (!closed && job.state === 'processing') {
+            Object.assign(job, result);
+            job.failures = 0;
+          }
         } catch (error) {
           if (error.retryAfter) blockedUntil = Math.max(blockedUntil, now() + error.retryAfter);
           job.failures++;
-          if (!error.transient) {
+          if (!closed && job.state === 'processing' && !error.transient) {
             job.state = 'failed';
             job.message = error.message || unavailable;
-          } else {
-            job.message = 'Processing is temporarily delayed. Your photo has not been uploaded again.';
           }
         }
-        publish(job);
-        resolve(snapshot(job));
+        if (!closed && job.state !== 'processing' && jobs.has(job.id)) finish(job);
+        resolve();
       }
     } finally {
       busy = false;
     }
   }
-  function check(job, manual = false) {
-    if (['ready', 'failed'].includes(job.state)) return Promise.resolve(snapshot(job));
-    if (job.checkPromise) return job.checkPromise;
-    const promise = new Promise((resolve) => {
-      queue.push({ job, manual, resolve });
-    });
-    job.checkPromise = promise.finally(() => {
-      job.checkPromise = null;
-    });
-    void pump();
-    return job.checkPromise;
-  }
   async function poll(job) {
     if (closed || job.state !== 'processing') return;
     if (now() >= job.deadline) {
-      pause(job);
+      expire(job);
       return;
     }
-    await check(job);
+    await new Promise((resolve) => {
+      queue.push({ job, resolve });
+      void pump();
+    });
     if (!closed && job.state === 'processing') {
-      const delay = job.failures
+      const elapsed = now() - job.acceptedAt;
+      const delay = elapsed >= wait ? 60000 : job.failures
         ? Math.min(20000, 5000 * 2 ** Math.min(job.failures - 1, 2))
         : now() - job.acceptedAt < 30000
           ? 3000
@@ -344,151 +351,175 @@ export function createDemoHandler({
       );
     }
   }
-  function makeJob(payload) {
-    const job = {
-      ...payload,
-      deadline: payload.acceptedAt + wait,
-      state: now() < payload.acceptedAt + wait ? 'processing' : 'paused',
-      listeners: new Set(),
-      failures: 0,
-      message: '',
-    };
-    jobs.set(job.id, job);
-    if (job.state === 'processing') {
-      job.deadlineTimer = timer(() => pause(job), job.deadline - now());
-      job.timer = timer(() => {
-        job.timer = null;
-        return poll(job);
-      }, 0);
-    }
-    return job;
+  function makeJob({ id, batchID, acceptedAt, processingAt = acceptedAt }) {
+    const job = { id, batchID, acceptedAt: processingAt, deadline: processingAt + qaWindow, state: 'processing', failures: 0 };
+    jobs.set(id, job);
+    job.deadlineTimer = timer(() => expire(job), job.deadline - now());
+    job.timer = timer(() => poll(job), 0);
   }
-  function sweep() {
-    for (const [id, entry] of submissions) if (entry.expiresAt <= now()) submissions.delete(id);
-    for (const [id, job] of jobs)
-      if (job.expiresAt <= now()) {
-        pause(job);
-        clearTimer(job.timer);
-        clearTimer(job.deadlineTimer);
-        for (const res of job.listeners) res.end();
-        jobs.delete(id);
+
+  async function submitQueuedPhotos() {
+    if (!delivery || closed || submitting || now() < uploadBlockedUntil) return;
+    submitting = true;
+    try {
+      for (const record of delivery.records()) {
+        if (closed || now() < uploadBlockedUntil) break;
+        if (record.state !== 'queued' || record.nextAttemptAt > now()) continue;
+        if (now() >= record.acceptedAt + qaWindow) {
+          delivery.finish({ id: record.id, state: 'failed' });
+          continue;
+        }
+        let templateID;
+        try {
+          templateID = await getShowroomTemplate();
+        } catch {
+          if (!closed) uploadBlockedUntil = now() + uploadRetry;
+          break;
+        }
+        if (closed) break;
+        const photo = delivery.uploadPhoto(record.id);
+        if (!photo) {
+          delivery.finish({ id: record.id, state: 'failed' });
+          continue;
+        }
+        const form = new FormData();
+        form.set('cc', new Blob([photo], { type: record.type }), record.id + '.' + record.extension);
+        form.set('numberPlate', record.email.address);
+        form.set('templateCC', templateID);
+        form.set('processType', 'collab');
+        delivery.save({ ...record, state: 'submitting' });
+        try {
+          const payload = await provider('images/uploadWithTemplateCC', form, true);
+          if (closed) break;
+          const batchID = String(payload.data?.batchID ?? '');
+          if (!/^\d{1,30}$/.test(batchID)) throw new Error('Missing batch ID');
+          const accepted = { ...record, batchID, processingAt: now(), state: 'processing' };
+          delivery.save(accepted);
+          makeJob(accepted);
+        } catch (error) {
+          if (closed) break;
+          if (error.rejected) {
+            const delay = Math.max(uploadRetry, error.retryAfter ?? 0);
+            delivery.save({ ...record, state: 'queued', nextAttemptAt: now() + delay });
+            uploadBlockedUntil = now() + delay;
+          } else {
+            // A timeout can leave an accepted batch remote-side. Keep the photo for manual recovery.
+            delivery.save({ ...record, state: 'awaiting-review' });
+            console.warn('Check uncertain AutoBG upload before replaying', record.id);
+          }
+        }
       }
+    } finally {
+      submitting = false;
+    }
+  }
+  function wakeUploads() {
+    void submitQueuedPhotos().catch(() => console.warn('Could not run Try It upload queue'));
+  }
+  function runUploads() {
+    wakeUploads();
+    uploadTimer = timer(runUploads, 15000);
+  }
+  for (const saved of delivery?.records() ?? []) {
+    if (saved.state === 'processing') makeJob(saved);
+    if (saved.state === 'submitting') {
+      delivery.save({ ...saved, state: 'awaiting-review' });
+      console.warn('Check interrupted AutoBG upload before replaying', saved.id);
+    }
+  }
+  if (delivery) runUploads();
+  function requireSameOrigin(req) {
+    let origin;
+    try { origin = new URL(req.headers.origin).host; } catch {}
+    if (!origin || origin !== req.headers.host) throw fault(403, 'Please submit from this website.');
   }
   const handler = async (req, res) => {
     try {
-      sweep();
-      const path = new URL(req.url, 'http://localhost').pathname;
+      for (const [id, entry] of submissions) if (entry.expiresAt <= now()) submissions.delete(id);
+      const { pathname: path, searchParams } = new URL(req.url, 'http://localhost');
       if (path === '/api/demo/config' && req.method === 'GET') {
-        reply(res, 200, { enabled });
+        reply(res, 200, { enabled: Boolean(delivery) });
         return;
       }
       if (!enabled || closed) {
         reply(res, 503, { message: unavailable });
         return;
       }
+      const link = path.match(/^\/api\/demo\/result\/([a-z0-9_-]{40,1024})$/i);
+      if (delivery && link && (req.method === 'GET' || req.method === 'HEAD')) {
+        await delivery.link(res, link[1], searchParams);
+        return;
+      }
       if (path === '/api/demo/jobs' && req.method === 'POST') {
-        let origin;
-        try {
-          origin = new URL(req.headers.origin).host;
-        } catch {}
-        if (!origin || origin !== req.headers.host) throw fault(403, 'Please upload from this website.');
+        if (!delivery) throw fault(503, unavailable);
+        requireSameOrigin(req);
         const image = await parseImage(req),
           existing = submissions.get(image.id);
         if (existing) {
-          if (existing.digest !== image.digest)
-            throw fault(409, 'This upload reference belongs to a different photo.');
+          if (existing.digest !== image.digest || existing.email !== image.email)
+            throw fault(409, 'This upload reference belongs to a different photo or email.');
           const result = await existing.promise;
           reply(res, result.status, result.body);
           return;
         }
+        const saved = delivery.get(image.id);
+        if (saved) {
+          if (saved.digest !== image.digest || saved.email?.address !== image.email)
+            throw fault(409, 'This upload reference belongs to a different photo or email.');
+          if (saved.expiresAt <= now()) throw fault(410, 'This upload reference has expired.');
+          reply(res, 202, { accepted: true });
+          return;
+        }
         const send = async () => {
-          try {
-            const form = new FormData();
-            form.set(
-              'cc',
-              new Blob([image.data], { type: image.type }),
-              randomUUID() + '.' + image.extension,
-            );
-            form.set('numberPlate', 'DEMO' + randomUUID().replaceAll('-', ''));
-            form.set('templateCC', '129492');
-            form.set('processType', 'ai');
-            const payload = await provider('uploadWithTemplateCC', form, true),
-              batchID = String(payload.data?.batchID ?? '');
-            if (!/^\d{1,30}$/.test(batchID)) throw new Error();
-            const acceptedAt = now(),
-              record = { id: image.id, batchID, acceptedAt, expiresAt: acceptedAt + life };
-            makeJob(record);
-            return { status: 202, body: { receipt: seal(record), acceptedAt, expiresAt: record.expiresAt } };
-          } catch {
+          const { email, status, message } = await delivery.validateEmail(image.email);
+          if (!email) {
             return {
-              status: 503,
-              body: {
-                message:
-                  'We could not confirm the upload. It may already be processing; do not upload this photo again immediately. Contact our team if this continues.',
-              },
+              status,
+              retryable: true,
+              body: status === 400 ? { message, field: 'email' } : { message: unavailable },
             };
           }
+          const acceptedAt = now();
+          delivery.storeUpload({
+            id: image.id,
+            acceptedAt,
+            expiresAt: acceptedAt + life,
+            state: 'queued',
+            email,
+            source: image.source,
+            digest: image.digest,
+            type: image.type,
+            extension: image.extension,
+          }, image.data);
+          wakeUploads();
+          return { status: 202, body: { accepted: true } };
         };
         const promise = send();
-        submissions.set(image.id, { digest: image.digest, promise, expiresAt: now() + life });
+        submissions.set(image.id, { digest: image.digest, email: image.email, promise, expiresAt: now() + life });
         const result = await promise;
+        if (result.retryable) submissions.delete(image.id);
         reply(res, result.status, result.body);
-        return;
-      }
-      const match = path.match(/^\/api\/demo\/jobs\/([a-z0-9_-]+)(\/events)?$/i);
-      if (match && req.method === 'GET') {
-        const payload = open(match[1]);
-        let job = jobs.get(payload.id);
-        if (!job) job = makeJob(payload);
-        if (!match[2]) {
-          const result = job.state === 'paused' ? await check(job, true) : snapshot(job);
-          reply(res, 200, result);
-          return;
-        }
-        res.writeHead(200, {
-          'content-type': 'text/event-stream; charset=utf-8',
-          'cache-control': 'no-store',
-          'x-robots-tag': 'noindex',
-          'x-accel-buffering': 'no',
-          'referrer-policy': 'no-referrer',
-        });
-        let heartbeat;
-        res.once('close', () => {
-          clearTimer(heartbeat);
-          job.listeners.delete(res);
-        });
-        res.flushHeaders();
-        job.listeners.add(res);
-        res.write(`retry: 3000\ndata: ${JSON.stringify(snapshot(job))}\n\n`);
-        if (job.state !== 'processing') {
-          res.end();
-          return;
-        }
-        const beat = () => {
-          if (!res.destroyed) {
-            res.write(': keep-alive\n\n');
-            heartbeat = timer(beat, 15000);
-          }
-        };
-        heartbeat = timer(beat, 15000);
         return;
       }
       reply(res, req.method === 'GET' ? 404 : 405, { message: 'This demo request is not supported.' });
     } catch (error) {
-      reply(res, error.status || 503, { message: error.status ? error.message : unavailable });
+      const status = error.status || 503;
+      reply(res, status, { message: status < 500 ? error.message : unavailable });
     }
   };
   handler.close = () => {
+    if (closed) return;
     closed = true;
     shutdown.abort();
     clearTimer(pumpTimer);
+    clearTimer(uploadTimer);
     for (const job of jobs.values()) {
       clearTimer(job.timer);
       clearTimer(job.deadlineTimer);
-      for (const res of job.listeners) res.end();
     }
-    for (const entry of queue) entry.resolve(snapshot(entry.job));
+    for (const entry of queue) entry.resolve();
     queue.length = 0;
+    delivery?.close();
   };
   return handler;
 }

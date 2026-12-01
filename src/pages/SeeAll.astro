@@ -1,5 +1,6 @@
 ---
 import SiteLayout from '../layouts/SiteLayout.astro';
+import DialogCornerClose from '../components/DialogCornerClose.astro';
 import catalog from '../data/client-showrooms.json';
 import '../styles/product.css';
 ---
@@ -26,13 +27,13 @@ import '../styles/product.css';
       </ol>
     </div>
   </section>
-  <dialog id="theme-preview" closedby="any" aria-labelledby="theme-preview-title">
-    <header class="preview-heading">
+  <dialog id="theme-preview" class="dialog-corner-shell" closedby="any" aria-labelledby="theme-preview-title">
+    <div class="preview-panel">
       <h2 id="theme-preview-title">Background preview</h2>
-      <form method="dialog"><button class="button button-outline" aria-label="Close background preview" autofocus>Close</button></form>
-    </header>
-    <p role="status" data-preview-status></p>
-    <div class="preview-image"></div>
+      <p role="status" data-preview-status></p>
+      <div class="preview-image"></div>
+    </div>
+    <DialogCornerClose label="Close background preview" />
   </dialog>
 </SiteLayout>
 
@@ -94,10 +95,10 @@ import '../styles/product.css';
   .theme-preview img { inline-size: 100%; block-size: auto; border-radius: 0.55rem; }
   .theme-preview h2 { font: 700 1rem/1.4 var(--body); margin-block-start: 0.65rem; }
   .theme-preview:hover h2 { color: var(--accent); }
-  dialog { inline-size: min(75rem, calc(100% - 2rem)); max-block-size: calc(100dvh - 2rem); padding: 1rem; border: 1px solid var(--rule); border-radius: 0.75rem; background: var(--panel); color: var(--text); overflow: auto; overscroll-behavior: contain; }
-  dialog::backdrop { background: #000d; overflow: hidden; overscroll-behavior: contain; }
-  .preview-heading { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-block-end: 1rem; }
-  .preview-heading h2 { font-size: 1.4rem; }
+  dialog { inline-size: min(calc(75rem + 2 * var(--close-space)), calc(100% - 1rem)); }
+  dialog::backdrop { background: #000d; }
+  .preview-panel { max-block-size: var(--dialog-panel-height); padding: 1rem; border: 1px solid var(--rule); border-radius: 0.75rem; background: var(--panel); overflow: auto; overscroll-behavior: contain; }
+  .preview-panel h2 { margin-block-end: 1rem; font-size: 1.4rem; }
   [data-preview-status]:empty { display: none; }
   .preview-image :global(img) { inline-size: 100%; max-block-size: 78dvh; object-fit: contain; }
   @media (max-width: 64rem) { .theme-gallery { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

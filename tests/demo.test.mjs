@@ -2,13 +2,18 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { readFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { randomUUID } from 'node:crypto';
-import { setImmediate as tick } from 'node:timers/promises';
+import { setImmediate as tick, setTimeout as delay } from 'node:timers/promises';
 import { createDemoHandler } from '../server/demo.mjs';
 
 const env = {
   Autobg_API_KEY: 'private-test-key',
   DEMO_JOB_SECRET: 'private-test-receipt-secret-32-characters',
+  DEMO_DB_PATH: ':memory:',
+  GOOGLE_SMTP_USER: 'team@autopixelai.com',
 };
 const photo = await readFile('public/media/original-front-small.webp');
 const imageUrl = 'https://s3.ap-south-1.amazonaws.com/autobgv1.1/processed/100/12345/result.jpg';
@@ -69,29 +74,47 @@ function clock() {
 async function fixture(t, options = {}) {
   const timers = clock(),
     calls = [],
+    templateRequests = [],
+    templates = options.templates ?? [
+      { templateID: 390, templateName: 'Other showroom' },
+      { templateID: 1111, templateName: 'bF2' },
+      { templateID: 8193, templateName: '390' },
+    ],
     responses = options.responses || [pending, ready];
+  const fixtureEnv = { ...(options.env ?? env) };
+  if (fixtureEnv.DEMO_DB_PATH === ':memory:') {
+    fixtureEnv.DEMO_DB_PATH = 'file:autopixel-test-' + randomUUID() + '?mode=memory&cache=shared';
+  }
   const handler = createDemoHandler({
     ...timers,
-    env,
+    checkDomain: async () => true,
+    deliver: async (mail) => ({ accepted: [mail.to] }),
     ...options,
-    fetchImpl:
-      options.fetchImpl ||
-      (async (url, request) => {
-        calls.push({ url, request });
-        if (url.endsWith('/uploadWithTemplateCC'))
-          return Response.json({
-            status: true,
-            message: '',
-            data: {
-              batchID: String(
-                12345 + calls.filter((c) => c.url.endsWith('/uploadWithTemplateCC')).length - 1,
-              ),
-            },
-          });
-        assert.ok(url.endsWith('/downloadImages-v2'));
-        const response = responses.length > 1 ? responses.shift() : responses[0];
-        return response instanceof Response ? response : Response.json(response);
-      }),
+    env: fixtureEnv,
+    fetchImpl: async (url, request) => {
+      if (url.endsWith('/templates/list')) {
+        templateRequests.push(request);
+        return Response.json({ status: true, data: templates });
+      }
+      if (options.fetchImpl) return options.fetchImpl(url, request);
+      if (url.startsWith('https://s3.ap-south-1.amazonaws.com/')) {
+        return new Response(photo, { headers: { 'content-type': 'application/octet-stream' } });
+      }
+      calls.push({ url, request });
+      if (url.endsWith('/uploadWithTemplateCC'))
+        return Response.json({
+          status: true,
+          message: '',
+          data: {
+            batchID: String(
+              12345 + calls.filter((c) => c.url.endsWith('/uploadWithTemplateCC')).length - 1,
+            ),
+          },
+        });
+      assert.ok(url.endsWith('/downloadImages-v2'));
+      const response = responses.length > 1 ? responses.shift() : responses[0];
+      return response instanceof Response ? response : Response.json(response);
+    },
   });
   const server = http.createServer(handler);
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -105,15 +128,22 @@ async function fixture(t, options = {}) {
     const body = new FormData();
     body.set('submissionId', id);
     body.set('image', new Blob([bytes], { type }), 'photo.webp');
+    body.set('email', 'photo-' + id + '@example.org');
     return body;
   }
-  const upload = (body = form(), headers = {}) =>
-    fetch(base + '/api/demo/jobs', { method: 'POST', body, headers: { origin: base, ...headers } });
-  const state = async (receipt) => {
-    const response = await fetch(base + '/api/demo/jobs/' + receipt);
-    return { status: response.status, ...(await response.json()) };
+  let lastId;
+  const upload = (body = form(), headers = {}) => {
+    lastId = body.get('submissionId');
+    return fetch(base + '/api/demo/jobs', { method: 'POST', body, headers: { origin: base, ...headers } });
   };
-  return { base, timers, calls, handler, form, upload, state };
+  const job = (id = lastId) => {
+    const db = new DatabaseSync(fixtureEnv.DEMO_DB_PATH, { readOnly: true });
+    try {
+      const row = db.prepare('SELECT record FROM demo_jobs WHERE id = ?').get(id);
+      return row && JSON.parse(row.record);
+    } finally { db.close(); }
+  };
+  return { base, timers, calls, templateRequests, handler, form, upload, job };
 }
 
 test('unconfigured demo fails closed without exposing private configuration', async (t) => {
@@ -122,31 +152,269 @@ test('unconfigured demo fails closed without exposing private configuration', as
   assert.equal((await f.upload()).status, 503);
   assert.equal(f.calls.length, 0);
 });
-test('one upload fixes AI/default template privately and returns an opaque accepted receipt', async (t) => {
+test('one upload uses collab, the submitted email as batch name and the account ID for template 390', async (t) => {
   const f = await fixture(t),
     form = f.form();
   form.set('templateCC', '999');
-  form.set('processType', 'collab');
+  form.set('processType', 'ai');
+  form.set('email', 'Photo+sales@gmail.com');
   const response = await f.upload(form);
   assert.equal(response.status, 202);
-  const body = await response.json();
-  assert.ok(body.receipt);
-  assert.ok(body.acceptedAt);
-  assert.ok(body.expiresAt);
-  assert.doesNotMatch(JSON.stringify(body), /private-test|12345|autobg|Authorization/);
+  assert.deepEqual(await response.json(), { accepted: true });
   const upload = f.calls[0].request;
   assert.equal(upload.headers.Authorization, env.Autobg_API_KEY);
   assert.equal(upload.redirect, 'error');
-  assert.equal(upload.body.get('templateCC'), '129492');
-  assert.equal(upload.body.get('processType'), 'ai');
+  assert.equal(upload.body.get('templateCC'), '8193');
+  assert.equal(f.templateRequests[0].method, 'POST');
+  assert.equal(f.templateRequests[0].headers.Authorization, env.Autobg_API_KEY);
+  assert.equal(upload.body.get('processType'), 'collab');
+  assert.equal(upload.body.get('numberPlate'), 'Photo+sales@gmail.com');
   assert.match(upload.body.get('cc').name, /^[a-f0-9-]+\.webp$/);
   await f.timers.advance(0);
-  assert.equal((await f.state(body.receipt)).state, 'processing');
+  assert.equal(f.job().state, 'processing');
   await f.timers.advance(3000);
-  assert.equal((await f.state(body.receipt)).imageUrl, imageUrl);
+  assert.equal(f.job().imageUrl, imageUrl);
   const count = f.calls.length;
   await f.timers.advance(30000);
   assert.equal(f.calls.length, count);
+});
+test('the selected showroom can be retried, falls back to bF2 and looks up successful matches once', async (t) => {
+  const templates = [], f = await fixture(t, { templates }), photo = f.form();
+  assert.equal((await f.upload(photo)).status, 202);
+  assert.equal(f.calls.length, 0);
+  assert.equal(f.job().state, 'queued');
+  templates.push({ templateName: 'bF2', templateID: 712 });
+  await f.timers.advance(60000);
+  assert.equal((await f.upload(photo)).status, 202);
+  assert.equal((await f.upload()).status, 202);
+  assert.equal(f.templateRequests.length, 2);
+  const uploads = f.calls.filter(({ url }) => url.endsWith('/uploadWithTemplateCC'));
+  assert.equal(uploads.length, 2);
+  assert.ok(uploads.every(({ request }) => request.body.get('templateCC') === '712'));
+});
+test('Gmail delivery survives restart and a long QA wait without a confirmation email', async (t) => {
+  const sent = [];
+  const mailEnv = {
+    ...env,
+    GOOGLE_SMTP_USER: 'team@autopixelai.com',
+    DEMO_PUBLIC_ORIGIN: 'http://127.0.0.1:4322',
+    DEMO_DB_PATH: join(tmpdir(), 'autopixel-demo-test-' + randomUUID() + '.sqlite'),
+  };
+  const work = {
+    env: mailEnv,
+    checkDomain: async (domain) => domain === 'gmail.com',
+    deliver: async (mail) => {
+      sent.push(mail);
+      return { accepted: [mail.to] };
+    },
+  };
+  const qaPending = { status: false, message: 'QA/QC under process', data: [] };
+  const f = await fixture(t, { ...work, responses: [qaPending] });
+  const id = randomUUID();
+  const form = f.form(id);
+  form.set('source', '/');
+  form.set('email', 'visitor@gmail.com');
+  const accepted = await (await f.upload(form)).json();
+  await f.timers.advance(0);
+  assert.equal(f.job().state, 'processing');
+  assert.equal((await (await fetch(f.base + '/api/demo/config')).json()).enabled, true);
+  assert.equal((await f.upload(form, { origin: 'https://other.example' })).status, 403);
+  assert.equal(sent.length, 0);
+  f.handler.close();
+
+  let reviewComplete = false;
+  let resultFetches = 0;
+  const f2 = await fixture(t, {
+    ...work,
+    fetchImpl: async (url) => {
+      if (url === imageUrl) {
+        resultFetches++;
+        return new Response(photo, { headers: { 'content-type': 'application/octet-stream' } });
+      }
+      assert.ok(url.endsWith('/downloadImages-v2'), 'The original batch is reused after restart');
+      return Response.json(reviewComplete ? ready : qaPending);
+    },
+  });
+  const retry = await (await f2.upload(form)).json();
+  assert.deepEqual(retry, accepted);
+  await f2.timers.advance(121000);
+  assert.equal(f2.job().state, 'processing');
+  reviewComplete = true;
+  await f2.timers.advance(60000);
+  assert.equal(f2.job().state, 'ready');
+  for (let i = 0; i < 100 && !f2.job().mail?.team?.sent; i++) await delay(20);
+  assert.deepEqual(sent.map((mail) => mail.to), ['visitor@gmail.com', 'team@autopixelai.com']);
+  const visitor = sent[0];
+  assert.match(visitor.html, /Download results/);
+  assert.match(visitor.html, /href="https:\/\/www\.autopixelai\.com"><img src="cid:logo-/);
+  assert.match(visitor.html, /href="https:\/\/calendar\.app\.google\/KwmUdifNVVWEiDET6"/);
+  assert.match(visitor.text, /The AutoPixelAI team\nteam@autopixelai\.com\n\nCurious how this would work for your dealership\?[\s\S]+\n\nMark Bhuj/);
+  assert.match(visitor.html, /<h2[^>]*>Curious how this would work for your dealership\?<\/h2>/);
+  assert.deepEqual(visitor.attachments.map(({ filename }) => filename), ['autopixelai-logo.png', 'before.jpg', 'after.jpg']);
+  for (const { cid, content } of visitor.attachments) {
+    assert.ok(visitor.html.includes('src="cid:' + cid + '"'));
+    assert.ok(content.length > 0);
+  }
+  assert.doesNotMatch(sent[0].text, /\bReference:|TRY20231114/);
+  assert.match(sent[1].text, /Submitted email: visitor@gmail\.com/);
+  assert.equal(sent[1].subject, 'Try It showroom photo ready');
+  assert.ok(sent.every((mail) => mail.from.address === 'team@autopixelai.com'));
+  await f2.timers.advance(60000);
+  assert.equal(sent.length, 2);
+  const resultLink = new URL(sent[0].text.match(/https?:\/\/\S+/)[0]);
+  assert.equal(resultLink.origin, mailEnv.DEMO_PUBLIC_ORIGIN);
+  const resultPath = resultLink.pathname;
+  f2.handler.close();
+  const f3 = await fixture(t, { ...work, fetchImpl: async () => { throw new Error('Image host unavailable'); } });
+  const result = await fetch(f3.base + resultPath);
+  assert.equal(result.headers.get('cache-control'), 'no-store');
+  assert.equal(result.headers.get('x-robots-tag'), 'noindex, nofollow, noimageindex');
+  assert.match(result.headers.get('content-type'), /^text\/html/);
+  assert.match(await result.text(), /\?download=1" download>Download results/);
+  const image = await fetch(f3.base + resultPath + '?image=1');
+  assert.equal(image.headers.get('content-type'), 'image/webp');
+  assert.equal(image.headers.get('content-disposition'), 'inline; filename="autopixelai-showroom-photo.webp"');
+  const download = await fetch(f3.base + resultPath + '?download=1');
+  assert.equal(download.headers.get('content-disposition'), 'attachment; filename="autopixelai-showroom-photo.webp"');
+  assert.deepEqual(Buffer.from(await download.arrayBuffer()), photo);
+  assert.equal(resultFetches, 1);
+  const invalid = await fetch(f3.base + resultPath + 'x');
+  assert.equal(invalid.status, 410);
+});
+test('missing, invalid and undeliverable email never reaches AutoBG and inconclusive checks are allowed', async (t) => {
+  const checks = [];
+  let validation;
+  const f = await fixture(t, {
+    env: { ...env, EMAILAWESOME_API_KEY: 'test-mailbox-key' },
+    checkDomain: async (domain) => domain !== 'example.invalid',
+    fetchImpl: async (url, request) => {
+      if (url.endsWith('/uploadWithTemplateCC')) {
+        checks.push('AutoBG');
+        return Response.json({ status: true, data: { batchID: '12345' } });
+      }
+      if (url.endsWith('/downloadImages-v2')) return Response.json(ready);
+      const check = new URL(url);
+      assert.equal(check.origin, 'https://api.emailawesome.com');
+      assert.equal(check.pathname, '/api/validations/email_validation');
+      assert.equal(request.headers['x-api-key'], 'test-mailbox-key');
+      if (request.method === 'POST') {
+        checks.push('EmailAwesome submit');
+        const { email } = JSON.parse(request.body);
+        validation = {
+          id: 'validation-' + checks.length,
+          status: 'COMPLETE',
+          email_address: email,
+          email_address_status: email === 'bad@gmail.com' ? 'INVALID' : 'CATCH_ALL',
+        };
+        return Response.json({ ...validation, status: 'PENDING', email_address_status: 'UNKNOWN' });
+      }
+      checks.push('EmailAwesome result');
+      assert.equal(check.searchParams.get('page_number'), '1');
+      return Response.json({ results: [{ ...validation, id: 'unrelated', email_address_status: 'INVALID' }, validation] });
+    },
+  });
+  const form = f.form();
+  form.delete('email');
+  const missing = await f.upload(form);
+  assert.equal(missing.status, 400);
+  assert.equal((await missing.json()).field, 'email');
+  form.set('email', 'nobody@example.invalid');
+  assert.equal((await f.upload(form)).status, 400);
+  assert.deepEqual(checks, []);
+  form.set('email', 'bad@gmail.com');
+  assert.equal((await f.upload(form)).status, 400);
+  assert.deepEqual(checks, ['EmailAwesome submit', 'EmailAwesome result']);
+  form.set('email', 'sales@dealership.example');
+  const submitted = await f.upload(form);
+  assert.equal(submitted.status, 202);
+  assert.deepEqual(checks, ['EmailAwesome submit', 'EmailAwesome result', 'EmailAwesome submit', 'EmailAwesome result', 'AutoBG']);
+  await f.timers.advance(0);
+  assert.equal(f.job().imageUrl, imageUrl);
+});
+test('confirmed mailboxes reuse one verification across concurrent submissions and restarts', async (t) => {
+  const mailEnv = {
+    ...env,
+    EMAILAWESOME_API_KEY: 'test-mailbox-key',
+    DEMO_DB_PATH: join(tmpdir(), 'autopixel-verification-' + randomUUID() + '.sqlite'),
+  };
+  let time = Date.parse('2026-12-01T00:00:00Z');
+  const checked = [];
+  const options = {
+    env: mailEnv,
+    now: () => time,
+    fetchImpl: async (url, request) => {
+      if (url.endsWith('/uploadWithTemplateCC')) return Response.json({ status: true, data: { batchID: '12345' } });
+      if (url.endsWith('/downloadImages-v2')) return Response.json(pending);
+      assert.equal(new URL(url).hostname, 'api.emailawesome.com');
+      const { email } = JSON.parse(request.body);
+      checked.push(email.toLowerCase());
+      await delay(40);
+      return Response.json({
+        id: 'validation-' + checked.length, status: 'COMPLETE', email_address: email,
+        email_address_status: email.startsWith('unknown') ? 'CATCH_ALL' : 'VALID',
+      });
+    },
+  };
+  const submit = (f, email) => {
+    const form = f.form();
+    form.set('email', email);
+    return f.upload(form);
+  };
+  const first = await fixture(t, options);
+  const address = 'sales@example.org';
+  const [one, two] = await Promise.all([submit(first, address), submit(first, 'Sales@Example.org')]);
+  assert.equal(one.status, 202);
+  assert.equal(two.status, 202);
+  assert.deepEqual(checked, [address]);
+  first.handler.close();
+
+  time += 24 * 60 * 60 * 1000;
+  const restarted = await fixture(t, options);
+  assert.equal((await submit(restarted, address)).status, 202);
+  assert.equal(restarted.job().email.verdict, 'deliverable');
+  assert.deepEqual(checked, [address]);
+
+  const unknown = 'unknown@example.org';
+  assert.equal((await submit(restarted, unknown)).status, 202);
+  assert.equal((await submit(restarted, unknown)).status, 202);
+  assert.deepEqual(checked, [address, unknown, unknown]);
+
+  time += 29 * 24 * 60 * 60 * 1000;
+  assert.equal((await submit(restarted, address)).status, 202);
+  assert.deepEqual(checked, [address, unknown, unknown, address]);
+});
+test('a slow mailbox check can populate the cache after the upload is accepted', async (t) => {
+  const { promise, resolve } = Promise.withResolvers();
+  const mailEnv = {
+    ...env,
+    EMAILAWESOME_API_KEY: 'test-mailbox-key',
+    DEMO_DB_PATH: join(tmpdir(), 'autopixel-verification-' + randomUUID() + '.sqlite'),
+  };
+  let checks = 0;
+  const address = 'slow@example.org';
+  const f = await fixture(t, {
+    env: mailEnv,
+    fetchImpl: async (url) => {
+      if (url.endsWith('/uploadWithTemplateCC')) return Response.json({ status: true, data: { batchID: '12345' } });
+      if (url.endsWith('/downloadImages-v2')) return Response.json(pending);
+      checks++;
+      await promise;
+      return Response.json({ id: 'slow-verification', status: 'COMPLETE', email_address: address, email_address_status: 'VALID' });
+    },
+  });
+  const first = f.form();
+  first.set('email', address);
+  try {
+    assert.equal((await f.upload(first)).status, 202);
+    assert.equal(f.job().email.verdict, 'unknown');
+  } finally {
+    resolve();
+  }
+  const repeat = f.form();
+  repeat.set('email', address);
+  assert.equal((await f.upload(repeat)).status, 202);
+  assert.equal(f.job().email.verdict, 'deliverable');
+  assert.equal(checks, 1);
 });
 test('concurrent identical submissions reuse one upload; changed input conflicts', async (t) => {
   const f = await fixture(t),
@@ -154,8 +422,11 @@ test('concurrent identical submissions reuse one upload; changed input conflicts
   const responses = await Promise.all([f.upload(f.form(id)), f.upload(f.form(id))]);
   assert.ok(responses.every((r) => r.status === 202));
   const bodies = await Promise.all(responses.map((r) => r.json()));
-  assert.equal(bodies[0].receipt, bodies[1].receipt);
+  assert.deepEqual(bodies, [{ accepted: true }, { accepted: true }]);
   assert.equal(f.calls.filter((c) => c.url.endsWith('/uploadWithTemplateCC')).length, 1);
+  const changedAddress = f.form(id);
+  changedAddress.set('email', 'different@gmail.com');
+  assert.equal((await f.upload(changedAddress)).status, 409);
   const other = await readFile('public/media/original-side-small.webp');
   assert.equal((await f.upload(f.form(id, other))).status, 409);
 });
@@ -181,17 +452,18 @@ test('missing origin and cross-origin upload are rejected', async (t) => {
   assert.equal((await fetch(f.base + '/api/demo/jobs', { method: 'POST', body: f.form() })).status, 403);
   assert.equal(f.calls.length, 0);
 });
-test('expired and forged receipts cannot query provider', async (t) => {
-  const f = await fixture(t),
-    accepted = await (await f.upload()).json();
-  assert.equal((await f.state(accepted.receipt + 'x')).status, 404);
+test('the upload response has no result and there are no public status or event routes', async (t) => {
+  const f = await fixture(t), id = randomUUID();
+  assert.deepEqual(await (await f.upload(f.form(id))).json(), { accepted: true });
+  await f.timers.advance(3000);
+  assert.equal(f.job(id).state, 'ready');
   const calls = f.calls.length;
-  await f.timers.advance(3600001);
-  assert.equal((await f.state(accepted.receipt)).status, 410);
-  const after = f.calls.length;
-  assert.ok(after >= calls);
-  await f.state('not-a-receipt');
-  assert.equal(f.calls.length, after);
+  for (const suffix of ['', '/events']) {
+    const response = await fetch(f.base + '/api/demo/jobs/' + id + suffix);
+    assert.equal(response.status, 404);
+    assert.doesNotMatch(await response.text(), /s3\.ap-south-1|imageUrl/);
+  }
+  assert.equal(f.calls.length, calls);
 });
 test('per-image failure is terminal even when overall status is true', async (t) => {
   const failed = {
@@ -209,50 +481,52 @@ test('per-image failure is terminal even when overall status is true', async (t)
       },
     ],
   };
-  const f = await fixture(t, { responses: [failed] }),
-    accepted = await (await f.upload()).json();
+  const f = await fixture(t, { responses: [failed] });
+  await f.upload();
   await f.timers.advance(0);
-  const result = await f.state(accepted.receipt);
+  const result = f.job();
   assert.equal(result.state, 'failed');
-  assert.doesNotMatch(JSON.stringify(result), /private-test-key|internal error/);
+  assert.doesNotMatch(result.message, /private-test-key|internal error/);
   const count = f.calls.length;
   await f.timers.advance(30000);
   assert.equal(f.calls.length, count);
 });
-test('unsafe result URL is never sent to the browser', async (t) => {
+test('unsafe result URLs never become deliverable results', async (t) => {
   for (const url of [
     'https://evil.example/result.jpg',
     'http://s3.ap-south-1.amazonaws.com/x',
     'https://s3.ap-south-1.amazonaws.com/autobgv1.1/original/x.jpg',
     'https://user:pass@s3.ap-south-1.amazonaws.com/autobgv1.1/processed/x.jpg',
   ]) {
-    const f = await fixture(t, { responses: [{ ...ready, data: [{ ...ready.data[0], s3Url: url }] }] }),
-      accepted = await (await f.upload()).json();
+    const f = await fixture(t, { responses: [{ ...ready, data: [{ ...ready.data[0], s3Url: url }] }] });
+    await f.upload();
     await f.timers.advance(0);
-    const result = await f.state(accepted.receipt);
+    const result = f.job();
     assert.equal(result.state, 'failed');
     assert.equal(result.imageUrl, undefined);
   }
 });
-test('waiting deadline pauses, manual recovery retrieves same batch without re-upload', async (t) => {
-  const f = await fixture(t, { responses: [pending] }),
-    accepted = await (await f.upload()).json();
-  await f.timers.advance(120001);
+test('after two minutes, background QA polls the same batch less often', async (t) => {
+  const f = await fixture(t, { responses: [pending] });
+  await f.upload();
+  await f.timers.advance(125000);
   const count = f.calls.length;
   await f.timers.advance(10000);
   assert.equal(f.calls.length, count);
-  assert.equal((await f.state(accepted.receipt)).state, 'paused');
+  assert.equal(f.job().state, 'processing');
   assert.equal(f.calls.filter((c) => c.url.endsWith('/uploadWithTemplateCC')).length, 1);
 });
-test('HTTP-200 business failure is not reported as a successful image', async (t) => {
+test('provider-level result failures leave the accepted batch pending until a result arrives', async (t) => {
   const f = await fixture(t, {
-      responses: [{ status: false, message: 'Authentication Error: Batch Not Found', data: [] }],
-    }),
-    accepted = await (await f.upload()).json();
+      responses: [{ status: false, message: 'Authentication Error: Batch Not Found', data: [] }, ready],
+    });
+  await f.upload();
   await f.timers.advance(0);
-  const result = await f.state(accepted.receipt);
-  assert.equal(result.state, 'failed');
+  const result = f.job();
+  assert.equal(result.state, 'processing');
   assert.equal(result.imageUrl, undefined);
+  await f.timers.advance(5000);
+  assert.equal(f.job().state, 'ready');
 });
 test('an uncertain upload timeout is not automatically re-uploaded on replay', async (t) => {
   let uploads = 0;
@@ -265,28 +539,50 @@ test('an uncertain upload timeout is not automatically re-uploaded on replay', a
     id = randomUUID();
   for (let i = 0; i < 2; i++) {
     const result = await f.upload(f.form(id));
-    assert.equal(result.status, 503);
-    assert.doesNotMatch(await result.text(), /private-test-key/);
+    assert.equal(result.status, 202);
+    assert.deepEqual(await result.json(), { accepted: true });
   }
+  await f.timers.advance(120000);
   assert.equal(uploads, 1);
+  assert.equal(f.job().state, 'awaiting-review');
 });
-test('SSE replays completed result and closes without another provider call', async (t) => {
-  const f = await fixture(t, { responses: [ready] }),
-    accepted = await (await f.upload()).json();
-  await f.timers.advance(0);
-  const count = f.calls.length,
-    response = await fetch(f.base + '/api/demo/jobs/' + accepted.receipt + '/events');
-  assert.match(response.headers.get('content-type'), /text\/event-stream/);
-  assert.match(await response.text(), /"state":"ready"/);
-  assert.equal(f.calls.length, count);
+test('provider balance and authorization failures leave photos in the server queue', async (t) => {
+  for (const reply of [
+    { status: 200, body: { status: false, message: 'Insufficient balance for account private-test-key' } },
+    { status: 402, body: { message: 'Credit balance exhausted' } },
+    { status: 401, body: { message: 'Bad provider key' } },
+  ]) {
+    const f = await fixture(t, { fetchImpl: async () => Response.json(reply.body, { status: reply.status }) });
+    const result = await f.upload();
+    assert.equal(result.status, 202);
+    assert.deepEqual(await result.json(), { accepted: true });
+    assert.equal(f.job().state, 'queued');
+  }
 });
-test('poll intervals back off after thirty seconds and active status reads do not duplicate checks', async (t) => {
-  const f = await fixture(t, { responses: [pending] }),
-    accepted = await (await f.upload()).json();
+test('queued photo survives restart and reaches AutoBG after a provider rejection', async (t) => {
+  const sharedEnv = { ...env, DEMO_DB_PATH: join(tmpdir(), 'autopixel-queued-photo-' + randomUUID() + '.sqlite') };
+  const f = await fixture(t, {
+    env: sharedEnv,
+    fetchImpl: async () => Response.json({ status: false, message: 'Insufficient provider credits' }),
+  });
+  const id = randomUUID();
+  assert.deepEqual(await (await f.upload(f.form(id))).json(), { accepted: true });
+  assert.equal(f.job(id).state, 'queued');
+  f.handler.close();
+  const restarted = await fixture(t, { env: sharedEnv, responses: [ready] });
+  await restarted.timers.advance(59999);
+  assert.equal(restarted.calls.length, 0);
+  await restarted.timers.advance(1);
+  const [{ request }] = restarted.calls;
+  assert.equal(request.body.get('numberPlate'), 'photo-' + id + '@example.org');
+  assert.deepEqual(Buffer.from(await request.body.get('cc').arrayBuffer()), photo);
+  assert.equal(restarted.job(id).state, 'ready');
+});
+test('background poll intervals back off after thirty seconds', async (t) => {
+  const f = await fixture(t, { responses: [pending] });
+  await f.upload();
   await f.timers.advance(0);
   let count = f.calls.length;
-  await Promise.all([f.state(accepted.receipt), f.state(accepted.receipt)]);
-  assert.equal(f.calls.length, count);
   await f.timers.advance(2999);
   assert.equal(f.calls.length, count);
   await f.timers.advance(1);
@@ -301,14 +597,14 @@ test('poll intervals back off after thirty seconds and active status reads do no
 test('429 respects Retry-After before retrieving an accepted result', async (t) => {
   const f = await fixture(t, {
       responses: [new Response('{}', { status: 429, headers: { 'retry-after': '10' } }), ready],
-    }),
-    accepted = await (await f.upload()).json();
+    });
+  await f.upload();
   await f.timers.advance(0);
   const count = f.calls.length;
   await f.timers.advance(9999);
   assert.equal(f.calls.length, count);
   await f.timers.advance(1);
-  assert.equal((await f.state(accepted.receipt)).state, 'ready');
+  assert.equal(f.job().state, 'ready');
 });
 test('a long provider cooldown is respected even after the automatic waiting deadline', async (t) => {
   const f = await fixture(t, {
@@ -326,14 +622,15 @@ test('a long provider cooldown is respected even after the automatic waiting dea
   await f.timers.advance(1);
   assert.ok(results() > 1);
 });
-test('accepted receipt survives handler restart without another image upload', async (t) => {
-  const first = await fixture(t, { responses: [pending] }),
-    accepted = await (await first.upload()).json();
+test('queued job resumes after restart without another image upload', async (t) => {
+  const disk = { ...env, DEMO_DB_PATH: join(tmpdir(), 'autopixel-demo-restart-' + randomUUID() + '.sqlite') };
+  const first = await fixture(t, { env: disk, responses: [pending] }), id = randomUUID();
+  await first.upload(first.form(id));
   first.handler.close();
-  const second = await fixture(t, { responses: [ready] });
-  assert.equal((await second.state(accepted.receipt)).state, 'processing');
+  const second = await fixture(t, { env: disk, responses: [ready] });
+  assert.equal(second.job(id).state, 'processing');
   await second.timers.advance(0);
-  assert.equal((await second.state(accepted.receipt)).state, 'ready');
+  assert.equal(second.job(id).state, 'ready');
   assert.ok(second.calls.every((c) => c.url.endsWith('/downloadImages-v2')));
 });
 test('shared result scheduler stays under ninety requests in a rolling minute', async (t) => {
