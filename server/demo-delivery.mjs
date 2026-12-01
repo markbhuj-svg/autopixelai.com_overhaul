@@ -44,7 +44,7 @@ async function verificationRequest(fetchImpl, key, url, signal, address) {
 }
 
 function mailboxVerdict(validation, emailKey, keyFor) {
-  if (validation?.status === 'PENDING' || validation?.status === 'IN_PROGRESS') return 'pending';
+  if (['PENDING_BILLING', 'PENDING', 'IN_PROGRESS'].includes(validation?.status)) return 'pending';
   if (validation?.status !== 'COMPLETE' || typeof validation.email_address !== 'string' ||
       keyFor(validation.email_address) !== emailKey) return 'blocked';
   if (validation.email_address_status === 'INVALID') return 'invalid';

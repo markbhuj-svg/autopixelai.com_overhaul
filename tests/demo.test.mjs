@@ -288,6 +288,7 @@ test('Gmail delivery survives restart and a long QA wait without a confirmation 
 test('missing, invalid and inconclusive email checks prevent the AutoBG upload', async (t) => {
   const checks = [];
   let validation;
+  let polls;
   const f = await fixture(t, {
     env: { ...env, EMAILAWESOME_API_KEY: 'test-mailbox-key' },
     checkDomain: async (domain) => domain !== 'example.invalid',
@@ -303,6 +304,7 @@ test('missing, invalid and inconclusive email checks prevent the AutoBG upload',
       assert.equal(request.headers['x-api-key'], 'test-mailbox-key');
       if (request.method === 'POST') {
         checks.push('EmailAwesome submit');
+        polls = 0;
         const { email } = JSON.parse(request.body);
         validation = {
           id: 'validation-' + checks.length,
@@ -310,11 +312,12 @@ test('missing, invalid and inconclusive email checks prevent the AutoBG upload',
           email_address: email,
           email_address_status: email === 'bad@gmail.com' ? 'INVALID' : 'CATCH_ALL',
         };
-        return Response.json({ ...validation, status: 'IN_PROGRESS', email_address_status: 'PENDING' });
+        return Response.json({ ...validation, status: 'PENDING_BILLING', email_address_status: 'PENDING' }, { status: 201 });
       }
       checks.push('EmailAwesome result');
       assert.equal(check.searchParams.get('page_number'), '1');
-      return Response.json({ results: [{ ...validation, id: 'unrelated', email_address_status: 'INVALID' }, validation] });
+      const current = polls++ === 0 ? { ...validation, status: 'IN_PROGRESS', email_address_status: 'PENDING' } : validation;
+      return Response.json({ results: [{ ...validation, id: 'unrelated', email_address_status: 'INVALID' }, current] });
     },
   });
   const form = f.form();
@@ -326,13 +329,16 @@ test('missing, invalid and inconclusive email checks prevent the AutoBG upload',
   assert.equal((await f.upload(form)).status, 400);
   assert.deepEqual(checks, []);
   form.set('email', 'bad@gmail.com');
-  assert.equal((await f.upload(form)).status, 400);
-  assert.deepEqual(checks, ['EmailAwesome submit', 'EmailAwesome result']);
+  const rejected = await f.upload(form);
+  assert.equal(rejected.status, 400);
+  assert.deepEqual(await rejected.json(), { field: 'email', message: 'This address can’t receive email. Check the spelling or use another address.' });
+  const verification = ['EmailAwesome submit', 'EmailAwesome result', 'EmailAwesome result'];
+  assert.deepEqual(checks, verification);
   form.set('email', 'sales@dealership.example');
   const submitted = await f.upload(form);
   assert.equal(submitted.status, 400);
   assert.equal((await submitted.json()).field, 'email');
-  assert.deepEqual(checks, ['EmailAwesome submit', 'EmailAwesome result', 'EmailAwesome submit', 'EmailAwesome result']);
+  assert.deepEqual(checks, [...verification, ...verification]);
 });
 test('confirmed mailboxes reuse one verification across concurrent submissions and restarts', async (t) => {
   const mailEnv = {
