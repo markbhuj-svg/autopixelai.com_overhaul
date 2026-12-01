@@ -1,6 +1,6 @@
 import { createHash, createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 import sharp from 'sharp';
-import { createDemoDelivery, qaWindow } from './demo-delivery.mjs';
+import { createDemoDelivery, emailAwesomeCallbackPath, qaWindow } from './demo-delivery.mjs';
 
 const api = 'https://apis.autobg.ai/public/api/v1/';
 const maxImage = 15_000_000,
@@ -12,7 +12,7 @@ const idPattern = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0
 const unavailable = 'Please try again in a moment.';
 const fault = (status, message, extra = {}) => Object.assign(new Error(message), { status, ...extra });
 
-function readBody(req) {
+function readBody(req, maxBytes = maxImage + 65536) {
   return new Promise((resolve, reject) => {
     let size = 0,
       finished = false;
@@ -27,7 +27,7 @@ function readBody(req) {
     req.on('data', (chunk) => {
       if (finished) return;
       size += chunk.length;
-      if (size > maxImage + 65536) fail(fault(413, 'The submission is too large.'));
+      if (size > maxBytes) fail(fault(413, 'The submission is too large.'));
       else chunks.push(chunk);
     });
     req.once('end', () => {
@@ -447,6 +447,21 @@ export function createDemoHandler({
       }
       if (!enabled || closed) {
         reply(res, 503, { message: unavailable });
+        return;
+      }
+      if (path === emailAwesomeCallbackPath && req.method === 'POST') {
+        if (!delivery) throw fault(503, unavailable);
+        const id = searchParams.get('check');
+        if (!idPattern.test(id || '') || !delivery.authorizeMailboxCallback(id, req.headers.authorization))
+          throw fault(401, 'Unauthorized callback.');
+        const type = req.headers['content-type']?.split(';')[0].trim().toLowerCase();
+        if (type !== 'application/json') throw fault(415, 'Expected a JSON callback.');
+        const bytes = await readBody(req, 8192);
+        let payload;
+        try { payload = JSON.parse(bytes); }
+        catch { throw fault(400, 'Invalid callback.'); }
+        if (!delivery.receiveMailboxCallback(id, payload)) throw fault(400, 'Invalid callback.');
+        res.writeHead(204).end();
         return;
       }
       const link = path.match(/^\/api\/demo\/result\/([a-z0-9_-]{40,1024})$/i);

@@ -42,4 +42,6 @@ Keep the existing `GOOGLE_SMTP_USER`, `GOOGLE_SMTP_APP_PASSWORD`, `TURNSTILE_SIT
 
 For photo processing, keep `Autobg_API_KEY` and `DEMO_JOB_SECRET` in Render, and set `DEMO_DB_PATH` to the SQLite file path on the persistent disk. Keep the signing secret stable across deploys so emailed links still work. Set `EMAILAWESOME_API_KEY` to enable mailbox checks. Once deployed, `/api/demo/config` should return `{"enabled":true}`.
 
+With a public HTTPS `DEMO_PUBLIC_ORIGIN`, new mailbox checks register a callback on that origin. The default is the production website. The callback uses the existing signing secret and requires no extra Render variable. Local HTTP uses polling by validation ID.
+
 For a staged service, set `NOINDEX=true`. Verify the health endpoint, the enabled lead configuration, and receipt of an authorized test enquiry before switching the live domain. The existing service can continue serving the current website while the overhaul is reviewed.

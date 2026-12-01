@@ -82,7 +82,7 @@ async function fixture(t, options = {}) {
       { templateID: 8193, templateName: '390' },
     ],
     responses = options.responses || [pending, ready];
-  const fixtureEnv = { ...(options.env ?? env) };
+  const fixtureEnv = { DEMO_PUBLIC_ORIGIN: 'http://127.0.0.1:4322', ...(options.env ?? env) };
   if (fixtureEnv.DEMO_DB_PATH === ':memory:') {
     fixtureEnv.DEMO_DB_PATH = 'file:autopixel-test-' + randomUUID() + '?mode=memory&cache=shared';
   }
@@ -300,9 +300,9 @@ test('missing, invalid and inconclusive email checks prevent the AutoBG upload',
       if (url.endsWith('/downloadImages-v2')) return Response.json(ready);
       const check = new URL(url);
       assert.equal(check.origin, 'https://api.emailawesome.com');
-      assert.equal(check.pathname, '/api/validations/email_validation');
       assert.equal(request.headers['x-api-key'], 'test-mailbox-key');
       if (request.method === 'POST') {
+        assert.equal(check.pathname, '/api/validations/email_validation');
         checks.push('EmailAwesome submit');
         polls = 0;
         const { email } = JSON.parse(request.body);
@@ -315,9 +315,10 @@ test('missing, invalid and inconclusive email checks prevent the AutoBG upload',
         return Response.json({ ...validation, status: 'PENDING_BILLING', email_address_status: 'PENDING' }, { status: 201 });
       }
       checks.push('EmailAwesome result');
-      assert.equal(check.searchParams.get('page_number'), '1');
-      const current = polls++ === 0 ? { ...validation, status: 'IN_PROGRESS', email_address_status: 'PENDING' } : validation;
-      return Response.json({ results: [{ ...validation, id: 'unrelated', email_address_status: 'INVALID' }, current] });
+      assert.equal(check.pathname, '/api/validations/email_validation/' + validation.id);
+      const pendingStatus = ['IN-PROGRESS', 'IN_PROGRESS'][polls++];
+      const current = pendingStatus ? { ...validation, status: pendingStatus, email_address_status: 'PENDING' } : validation;
+      return Response.json(current);
     },
   });
   const form = f.form();
@@ -332,7 +333,7 @@ test('missing, invalid and inconclusive email checks prevent the AutoBG upload',
   const rejected = await f.upload(form);
   assert.equal(rejected.status, 400);
   assert.deepEqual(await rejected.json(), { field: 'email', message: 'This address can’t receive email. Check the spelling or use another address.' });
-  const verification = ['EmailAwesome submit', 'EmailAwesome result', 'EmailAwesome result'];
+  const verification = ['EmailAwesome submit', 'EmailAwesome result', 'EmailAwesome result', 'EmailAwesome result'];
   assert.deepEqual(checks, verification);
   form.set('email', 'sales@dealership.example');
   const submitted = await f.upload(form);
@@ -431,6 +432,7 @@ test('the 15-second handoff starts AutoBG and resumes the same verification afte
           return Response.json(validation());
         }
         if (outage) return Response.json({}, { status: 503 });
+        if (url.endsWith('/slow-verification')) return Response.json(validation());
         return Response.json({ results: [{
           ...validation(), id: 'older-verification', status: 'COMPLETE', email_address_status: 'INVALID',
           creation_date: new Date(1699990000000).toISOString(),
@@ -470,6 +472,103 @@ test('the 15-second handoff starts AutoBG and resumes the same verification afte
     assert.equal(uploads, 1);
   }
 });
+test('authenticated EmailAwesome callbacks resolve the correct submission in either payload format', async (t) => {
+  for (const wrapped of [false, true]) {
+    const receipt = Promise.withResolvers();
+    const submitted = Promise.withResolvers();
+    const sent = [];
+    const lookups = [];
+    const f = await fixture(t, {
+      env: { ...env, EMAILAWESOME_API_KEY: 'test-mailbox-key', DEMO_PUBLIC_ORIGIN: 'https://www.autopixelai.com' },
+      deliver: async (mail) => { sent.push(mail); return { accepted: [mail.to] }; },
+      fetchImpl: async (url, request) => {
+        if (url === imageUrl) return new Response(photo);
+        if (url.endsWith('/uploadWithTemplateCC')) return Response.json({ status: true, data: { batchID: '12345' } });
+        if (url.endsWith('/downloadImages-v2')) return Response.json(ready);
+        if (request.method === 'POST') {
+          submitted.resolve(JSON.parse(request.body));
+          return receipt.promise;
+        }
+        lookups.push(url);
+        return new Response(null, { status: 503 });
+      },
+    });
+    const form = f.form();
+    const upload = f.upload(form);
+    const { email, results_callback: callback } = await submitted.promise;
+    const receiptResponse = Response.json({ id: 'callback-validation', status: 'PENDING_BILLING' }, { status: 201 });
+    if (wrapped) receipt.resolve(receiptResponse);
+    assert.ok(callback);
+    const endpoint = new URL(callback.url);
+    assert.equal(endpoint.origin, 'https://www.autopixelai.com');
+    assert.equal(callback.method, 'POST');
+    const validation = {
+      id: 'callback-validation', status: 'COMPLETE', email_address: email,
+      email_address_status: wrapped ? 'VALID' : 'INVALID',
+    };
+    const post = (payload, headers = callback.headers) => fetch(f.base + endpoint.pathname + endpoint.search, {
+      method: 'POST', headers: { ...headers, 'content-type': 'application/json' },
+      body: JSON.stringify(wrapped ? { validation: payload } : payload),
+    });
+    assert.equal((await post(validation, {})).status, 401);
+    assert.equal((await post({ ...validation, email_address: 'unrelated@example.org' })).status, 204);
+    if (wrapped) assert.equal((await post({ ...validation, id: 'unrelated-validation' })).status, 204);
+    assert.equal((await post(validation)).status, 204);
+    assert.equal((await post(validation)).status, 204);
+    if (!wrapped) receipt.resolve(receiptResponse);
+    const result = await upload;
+    assert.equal(result.status, wrapped ? 202 : 400);
+    assert.deepEqual(lookups, []);
+    await f.timers.advance(0);
+    if (wrapped) {
+      for (let i = 0; i < 100 && !f.job().mail?.team?.sent; i++) await delay(20);
+      assert.deepEqual(sent.map((mail) => mail.to), [email, 'team@autopixelai.com']);
+    } else {
+      assert.equal(f.job(), undefined);
+      assert.equal(sent.length, 0);
+    }
+  }
+});
+
+test('EmailAwesome polls by validation ID after the 429 Retry-After window', async (t) => {
+  const submitted = Promise.withResolvers();
+  const urls = [];
+  let first = true;
+  const f = await fixture(t, {
+    env: { ...env, EMAILAWESOME_API_KEY: 'test-mailbox-key', DEMO_PUBLIC_ORIGIN: 'http://127.0.0.1:4322' },
+    fetchImpl: async (url, request) => {
+      if (url.endsWith('/uploadWithTemplateCC')) return Response.json({ status: true, data: { batchID: '12345' } });
+      if (url.endsWith('/downloadImages-v2')) return Response.json(pending);
+      if (request.method === 'POST') {
+        const { email } = JSON.parse(request.body);
+        submitted.resolve();
+        return Response.json({ id: 'rate-limited-check', status: 'PENDING', email_address: email });
+      }
+      urls.push(url);
+      if (first) {
+        first = false;
+        return new Response(null, { status: 429, headers: { 'Retry-After': '30' } });
+      }
+      return Response.json({
+        id: 'rate-limited-check', status: 'COMPLETE', email_address: 'slow@example.org', email_address_status: 'VALID',
+      });
+    },
+  });
+  const form = f.form();
+  form.set('email', 'slow@example.org');
+  const upload = f.upload(form);
+  await submitted.promise;
+  for (let i = 0; i < 100 && !urls.length; i++) await delay(20);
+  const lookup = 'https://api.emailawesome.com/api/validations/email_validation/rate-limited-check';
+  assert.deepEqual(urls, [lookup]);
+  await f.timers.advance(15000);
+  assert.deepEqual(await (await upload).json(), { accepted: true, verificationPending: true });
+  await f.timers.advance(14999);
+  assert.deepEqual(urls, [lookup]);
+  await f.timers.advance(1);
+  assert.deepEqual(urls, [lookup, lookup]);
+});
+
 test('photo delivery falls back when EmailAwesome is down but rejects account errors', async (t) => {
   for (const status of [503, 401, 402]) {
     const sent = [];

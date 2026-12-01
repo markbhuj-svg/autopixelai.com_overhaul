@@ -1,4 +1,4 @@
-import { createHmac, randomUUID } from 'node:crypto';
+import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import { Resolver } from 'node:dns/promises';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
@@ -11,6 +11,7 @@ const retention = 7 * qaWindow;
 const verificationRetention = 30 * qaWindow;
 const verificationWait = 15000;
 const verificationUrl = 'https://api.emailawesome.com/api/validations/email_validation';
+export const emailAwesomeCallbackPath = '/api/demo/emailawesome';
 const minute = 60000;
 const maxResultBytes = 30_000_000;
 const imageTypes = { jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
@@ -20,57 +21,12 @@ const demoMeeting = 'https://calendar.app.google/KwmUdifNVVWEiDET6';
 const demoHeading = 'Curious how this would work for your dealership?';
 const demoInvitation = 'In a free demo, our founder can walk you through the photo workflow and answer questions about your inventory.';
 
-async function verificationRequest(fetchImpl, key, url, signal, address) {
-  const headers = { 'x-api-key': key, Accept: 'application/json' };
-  let response;
-  try {
-    response = await fetchImpl(url, {
-      headers, signal, redirect: 'error',
-      ...(address && {
-        method: 'POST',
-        headers: { ...headers, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: address }),
-      }),
-    });
-  } catch {
-    return { verdict: 'unavailable' };
-  }
-  if (!response.ok) {
-    await response.body?.cancel().catch(() => {});
-    return { verdict: response.status >= 500 ? 'unavailable' : 'blocked' };
-  }
-  try { return { data: await response.json() }; }
-  catch { return { verdict: 'blocked' }; }
-}
-
 function mailboxVerdict(validation, emailKey, keyFor) {
-  if (['PENDING_BILLING', 'PENDING', 'IN_PROGRESS'].includes(validation?.status)) return 'pending';
+  if (['PENDING_BILLING', 'PENDING', 'IN_PROGRESS', 'IN-PROGRESS'].includes(validation?.status)) return 'pending';
   if (validation?.status !== 'COMPLETE' || typeof validation.email_address !== 'string' ||
       keyFor(validation.email_address) !== emailKey) return 'blocked';
   if (validation.email_address_status === 'INVALID') return 'invalid';
   return validation.email_address_status === 'VALID' ? 'deliverable' : 'unverified';
-}
-
-async function findMailboxChecks(fetchImpl, key, checks, keyFor, signal) {
-  const results = new Map();
-  const byProviderId = new Map(checks.filter((check) => check.provider_id).map((check) => [check.provider_id, check]));
-  const byEmail = new Map(checks.filter((check) => !check.provider_id).map((check) => [check.email_key, check]));
-  const pageSize = 10;
-  for (let page = 1; results.size < checks.length; page++) {
-    const response = await verificationRequest(fetchImpl, key, verificationUrl + '?page_size=' + pageSize + '&page_number=' + page, signal);
-    if (response.verdict) return { results, verdict: response.verdict };
-    const { results: rows, total } = response.data ?? {};
-    if (!Array.isArray(rows)) return { results, verdict: 'blocked' };
-    for (const row of rows) {
-      if (typeof row?.id !== 'string' || !row.id) continue;
-      const exact = byProviderId.get(row.id);
-      const byAddress = byEmail.size && typeof row.email_address === 'string' && byEmail.get(keyFor(row.email_address));
-      const check = exact || (byAddress && Date.parse(row.creation_date) >= byAddress.submitted_at - 1000 && byAddress);
-      if (check && !results.has(check.id)) results.set(check.id, row);
-    }
-    if (!rows.length || !(total > page * pageSize)) break;
-  }
-  return { results };
 }
 
 async function canReceiveMail(domain) {
@@ -212,7 +168,7 @@ export function createDemoDelivery({
   const saveVerification = database.prepare(`INSERT INTO demo_verified_emails VALUES (?, ?) ON CONFLICT(email_key)
     DO UPDATE SET verified_at = MAX(verified_at, excluded.verified_at)`);
   const sweepVerifications = database.prepare('DELETE FROM demo_verified_emails WHERE verified_at <= ?');
-  const readMailboxCheck = database.prepare('SELECT verdict FROM demo_mailbox_checks WHERE id = ? AND expires_at > ?');
+  const readMailboxCheck = database.prepare('SELECT * FROM demo_mailbox_checks WHERE id = ? AND expires_at > ?');
   const pendingMailboxCheck = database.prepare(`SELECT id FROM demo_mailbox_checks
     WHERE email_key = ? AND expires_at > ? AND verdict = 'pending' ORDER BY expires_at DESC LIMIT 1`);
   const mailboxChecks = database.prepare(`SELECT id, provider_id, email_key, submitted_at FROM demo_mailbox_checks
@@ -246,72 +202,165 @@ export function createDemoDelivery({
   }
   const emailChecks = [];
   const pendingEmailChecks = new Map();
+  const mailboxWaiters = new Map();
+  const mailboxOutages = new Map();
   const keyFor = (address) => createHmac('sha256', env.DEMO_JOB_SECRET).update(address.toLowerCase()).digest('hex');
-  let mailboxOutages = 0;
+  const callbackToken = (id) => createHmac('sha256', env.DEMO_JOB_SECRET).update('emailawesome:' + id).digest('hex');
+  let verificationBlockedUntil = 0;
+  let verificationBackoff = 0;
   let flushing = false;
   let closed = false;
   let tick;
 
+  async function verificationRequest(url, signal, body) {
+    if (now() < verificationBlockedUntil) return { verdict: 'rate-limited' };
+    const headers = { 'x-api-key': env.EMAILAWESOME_API_KEY, Accept: 'application/json' };
+    let response;
+    try {
+      response = await fetchImpl(url, {
+        headers, signal, redirect: 'error',
+        ...(body && {
+          method: 'POST',
+          headers: { ...headers, 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        }),
+      });
+    } catch {
+      return { verdict: 'unavailable' };
+    }
+    if (!response.ok) {
+      await response.body?.cancel().catch(() => {});
+      if (response.status === 429) {
+        const raw = response.headers.get('retry-after');
+        const seconds = Number(raw);
+        const date = Date.parse(raw || '');
+        const suggested = raw && Number.isFinite(seconds) ? seconds * 1000 : Number.isFinite(date) ? date - now() : 0;
+        verificationBackoff = Math.min(5 * minute, verificationBackoff * 2 || 5000);
+        verificationBlockedUntil = Math.max(verificationBlockedUntil, now() + Math.max(suggested, verificationBackoff));
+        return { verdict: 'rate-limited' };
+      }
+      return { verdict: response.status >= 500 ? 'unavailable' : 'blocked' };
+    }
+    if (now() >= verificationBlockedUntil) verificationBackoff = 0;
+    try { return { data: await response.json() }; }
+    catch { return { verdict: 'blocked' }; }
+  }
+
+  async function lookupMailboxCheck(check, signal) {
+    if (check.provider_id) {
+      const result = await verificationRequest(verificationUrl + '/' + encodeURIComponent(check.provider_id), signal);
+      return result.data?.id === check.provider_id ? result : { verdict: result.verdict || 'blocked' };
+    }
+    // Recover a receipt when the create request timed out after EmailAwesome accepted it.
+    const pageSize = 10;
+    for (let page = 1; !signal.aborted; page++) {
+      const result = await verificationRequest(verificationUrl + '?page_size=' + pageSize + '&page_number=' + page, signal);
+      if (result.verdict) return result;
+      const { results, total } = result.data ?? {};
+      if (!Array.isArray(results)) return { verdict: 'blocked' };
+      const data = results.find((row) => typeof row?.id === 'string' && row.id &&
+        typeof row.email_address === 'string' && keyFor(row.email_address) === check.email_key &&
+        Date.parse(row.creation_date) >= check.submitted_at - 1000);
+      if (data || !results.length || !(total > page * pageSize)) return { data };
+    }
+    return {};
+  }
+
+  function saveMailboxVerdict(check, providerId, verdict) {
+    const changed = updateMailboxCheck.run(providerId, verdict, check.id).changes;
+    if (changed && verdict !== 'pending') {
+      mailboxOutages.delete(check.id);
+      if (verdict === 'deliverable') saveVerification.run(check.email_key, now());
+    }
+    return changed;
+  }
+
   async function checkMailbox(address, emailKey) {
+    const id = randomUUID();
     const submittedAt = now();
     const deadline = new AbortController();
     const timeout = timer(() => deadline.abort(), verificationWait);
     const signal = deadline.signal;
+    const callback = site.startsWith('https:') ? {
+      url: site + emailAwesomeCallbackPath + '?check=' + id,
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + callbackToken(id) },
+    } : undefined;
     try {
-      const response = await verificationRequest(fetchImpl, env.EMAILAWESOME_API_KEY, verificationUrl, signal, address);
+      insertMailboxCheck.run(id, null, emailKey, submittedAt, submittedAt + retention + minute, 'pending');
+      mailboxWaiters.set(id, deadline);
+      const response = await verificationRequest(verificationUrl, signal, { email: address, results_callback: callback });
       if (closed) return { verdict: 'blocked' };
-      if (signal.aborted && response.verdict) {
-        // A slow POST may have created a check even though its receipt never arrived.
-        const verificationId = randomUUID();
-        insertMailboxCheck.run(verificationId, null, emailKey, submittedAt, now() + retention + minute, 'pending');
-        return { verdict: 'pending', verificationId };
+      let check = readMailboxCheck.get(id, now());
+      if (check.verdict === 'pending' && !(signal.aborted && response.verdict)) {
+        const providerId = typeof response.data?.id === 'string' && response.data.id ? response.data.id : null;
+        const verdict = response.verdict || mailboxVerdict(response.data, emailKey, keyFor);
+        saveMailboxVerdict(check, providerId, verdict === 'pending' && !providerId ? 'blocked' : verdict);
+        check = readMailboxCheck.get(id, now());
       }
-      if (response.verdict) return { verdict: response.verdict };
-      let verdict = mailboxVerdict(response.data, emailKey, keyFor);
-      const id = response.data?.id;
-      if (verdict === 'pending' && (typeof id !== 'string' || !id)) return { verdict: 'blocked' };
-      for (let poll = 0; verdict === 'pending'; poll++) {
-        try { await delay(poll < 4 ? 500 : 2000, undefined, { signal }); }
+      for (let poll = 0; check.verdict === 'pending' && !signal.aborted; poll++) {
+        const interval = !callback && poll < 4 ? 500 : 2000;
+        try { await delay(interval, undefined, { signal }); }
         catch { break; }
-        const result = await findMailboxChecks(fetchImpl, env.EMAILAWESOME_API_KEY, [{ id, provider_id: id }], keyFor, signal);
-        if (result.verdict === 'blocked' || signal.aborted) break;
-        const validation = result.results.get(id);
-        if (validation) verdict = mailboxVerdict(validation, emailKey, keyFor);
+        const { data, verdict } = await lookupMailboxCheck(check, signal);
+        if (closed) return { verdict: 'blocked' };
+        if (data && !signal.aborted) saveMailboxVerdict(check, data.id, mailboxVerdict(data, emailKey, keyFor));
+        check = readMailboxCheck.get(id, now());
+        if (verdict === 'blocked') break;
       }
       if (closed) return { verdict: 'blocked' };
+      const { verdict } = readMailboxCheck.get(id, now());
       if (verdict === 'pending') {
-        insertMailboxCheck.run(id, id, emailKey, submittedAt, now() + retention + minute, verdict);
+        retainMailboxCheck.run(now() + retention + minute, id);
         return { verdict, verificationId: id };
       }
-      if (verdict === 'deliverable') {
-        const verifiedAt = now();
-        saveVerification.run(emailKey, verifiedAt);
-        return { verdict, verifiedAt };
-      }
+      if (verdict === 'deliverable') return { verdict, verifiedAt: now() };
       return { verdict };
     } finally {
+      mailboxWaiters.delete(id);
       clearTimer(timeout);
     }
   }
 
   async function refreshMailboxChecks() {
     const checks = mailboxChecks.all(now());
-    if (!checks.length || !env.EMAILAWESOME_API_KEY) {
-      mailboxOutages = 0;
-      return;
-    }
-    const { results, verdict } = await findMailboxChecks(fetchImpl, env.EMAILAWESOME_API_KEY,
-      checks, keyFor, AbortSignal.timeout(8000));
-    if (closed) return;
-    mailboxOutages = verdict === 'unavailable' ? mailboxOutages + 1 : 0;
+    if (!checks.length || !env.EMAILAWESOME_API_KEY || now() < verificationBlockedUntil) return;
+    const signal = AbortSignal.timeout(8000);
     for (const check of checks) {
-      const validation = results.get(check.id);
-      const resolved = validation ? mailboxVerdict(validation, check.email_key, keyFor) :
-        mailboxOutages >= 3 ? 'unavailable' : 'pending';
-      if (resolved === 'pending' && (!validation || check.provider_id)) continue;
-      if (resolved === 'deliverable') saveVerification.run(check.email_key, now());
-      updateMailboxCheck.run(validation?.id ?? check.provider_id, resolved, check.id);
+      if (mailboxWaiters.has(check.id)) continue;
+      const { data, verdict } = await lookupMailboxCheck(check, signal);
+      if (closed || verdict === 'rate-limited') break;
+      if (data) {
+        const resolved = mailboxVerdict(data, check.email_key, keyFor);
+        saveMailboxVerdict(check, data.id, resolved);
+      }
+      if (verdict === 'unavailable') {
+        const outages = (mailboxOutages.get(check.id) || 0) + 1;
+        if (outages >= 3) saveMailboxVerdict(check, check.provider_id, 'unavailable');
+        else mailboxOutages.set(check.id, outages);
+      } else mailboxOutages.delete(check.id);
+      if (signal.aborted) break;
     }
+  }
+
+  function authorizeMailboxCallback(id, authorization) {
+    if (!id || !/^Bearer [a-f0-9]{64}$/.test(authorization || '')) return false;
+    return timingSafeEqual(Buffer.from(authorization.slice(7), 'hex'), Buffer.from(callbackToken(id), 'hex'));
+  }
+
+  function receiveMailboxCallback(id, payload) {
+    const validation = payload?.validation ?? payload;
+    if (typeof validation?.id !== 'string' || !validation.id || typeof validation.email_address !== 'string') return false;
+    const check = readMailboxCheck.get(id, now());
+    if (check?.verdict !== 'pending' || (check.provider_id && validation.id !== check.provider_id) ||
+        keyFor(validation.email_address) !== check.email_key) return true;
+    if (validation.status !== 'COMPLETE' && validation.status !== 'FAILED') return true;
+    const verdict = mailboxVerdict(validation, check.email_key, keyFor);
+    if (saveMailboxVerdict(check, validation.id, verdict)) {
+      mailboxWaiters.get(id)?.abort();
+      wake();
+    }
+    return true;
   }
 
   function deliveryVerdict(email) {
@@ -388,14 +437,14 @@ export function createDemoDelivery({
     }
   }
 
-  async function flush() {
+  async function flush(refresh = false) {
     if (flushing || closed) return;
     flushing = true;
     try {
       sweep.run(now());
       sweepVerifications.run(now() - verificationRetention);
       sweepMailboxChecks.run(now());
-      await refreshMailboxChecks();
+      if (refresh) await refreshMailboxChecks();
       if (closed) return;
       for (const record of records()) {
         if (closed) break;
@@ -455,7 +504,7 @@ export function createDemoDelivery({
     }
   }
   function runWorker() {
-    void flush().catch(() => console.warn('Try It email delivery worker could not run'));
+    void flush(true).catch(() => console.warn('Try It email delivery worker could not run'));
     tick = timer(runWorker, 15000);
   }
   const wake = () => void flush().catch(() => console.warn('Try It email delivery worker could not run'));
@@ -485,13 +534,13 @@ export function createDemoDelivery({
       }
       if (closed) return { status: 503, message: 'Email is temporarily unavailable. Please try again.' };
       if (!env.EMAILAWESOME_API_KEY) return { status: 503 };
-      const saved = pendingMailboxCheck.get(emailKey, now());
-      if (saved) {
-        retainMailboxCheck.run(now() + retention + minute, saved.id);
-        return { email: { address, verdict: 'pending', verificationId: saved.id, savedAt: now() } };
-      }
       let pending = pendingEmailChecks.get(emailKey);
       if (!pending) {
+        const saved = pendingMailboxCheck.get(emailKey, now());
+        if (saved) {
+          retainMailboxCheck.run(now() + retention + minute, saved.id);
+          return { email: { address, verdict: 'pending', verificationId: saved.id, savedAt: now() } };
+        }
         while (emailChecks.length && emailChecks[0] <= now() - minute) emailChecks.shift();
         if (emailChecks.length >= 10) return { status: 429, message: 'Please wait a moment and try again.' };
         emailChecks.push(now());
@@ -506,6 +555,7 @@ export function createDemoDelivery({
         return { status: 400, message: 'We couldn’t verify this mailbox. Try another email address.' };
       }
       if (verification.verdict === 'blocked') return { status: 503 };
+      if (verification.verdict === 'rate-limited') return { status: 429 };
       if (closed) return { status: 503, message: 'Email is temporarily unavailable. Please try again.' };
       return { email: { address, ...verification, savedAt: now() } };
     } catch {
@@ -549,6 +599,8 @@ export function createDemoDelivery({
     uploadPhoto: (id) => readUpload.get(id)?.photo,
     deliveryVerdict,
     validateEmail,
+    authorizeMailboxCallback,
+    receiveMailboxCallback,
     link,
     finish(job) {
       const record = get(job.id);
@@ -560,6 +612,7 @@ export function createDemoDelivery({
     },
     close() {
       closed = true;
+      for (const waiter of mailboxWaiters.values()) waiter.abort();
       clearTimer(tick);
       database.close();
     },
