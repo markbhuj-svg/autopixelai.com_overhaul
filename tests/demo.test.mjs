@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { randomUUID } from 'node:crypto';
+import { createHmac, randomUUID } from 'node:crypto';
 import { setImmediate as tick, setTimeout as delay } from 'node:timers/promises';
 import { createDemoHandler } from '../server/demo.mjs';
 
@@ -14,6 +14,7 @@ const env = {
   DEMO_JOB_SECRET: 'private-test-receipt-secret-32-characters',
   DEMO_DB_PATH: ':memory:',
   GOOGLE_SMTP_USER: 'team@autopixelai.com',
+  EMAILAWESOME_API_KEY: 'stub-mailbox-key',
 };
 const photo = await readFile('public/media/original-front-small.webp');
 const imageUrl = 'https://s3.ap-south-1.amazonaws.com/autobgv1.1/processed/100/12345/result.jpg';
@@ -95,6 +96,9 @@ async function fixture(t, options = {}) {
       if (url.endsWith('/templates/list')) {
         templateRequests.push(request);
         return Response.json({ status: true, data: templates });
+      }
+      if (fixtureEnv.EMAILAWESOME_API_KEY === 'stub-mailbox-key' && url.startsWith('https://api.emailawesome.com/')) {
+        return Response.json({ status: 'COMPLETE', email_address: JSON.parse(request.body).email, email_address_status: 'VALID' });
       }
       if (options.fetchImpl) return options.fetchImpl(url, request);
       if (url.startsWith('https://s3.ap-south-1.amazonaws.com/')) {
@@ -281,7 +285,7 @@ test('Gmail delivery survives restart and a long QA wait without a confirmation 
   const invalid = await fetch(f3.base + resultPath + 'x');
   assert.equal(invalid.status, 410);
 });
-test('missing, invalid and undeliverable email never reaches AutoBG and inconclusive checks are allowed', async (t) => {
+test('missing, invalid and inconclusive email checks prevent the AutoBG upload', async (t) => {
   const checks = [];
   let validation;
   const f = await fixture(t, {
@@ -306,7 +310,7 @@ test('missing, invalid and undeliverable email never reaches AutoBG and inconclu
           email_address: email,
           email_address_status: email === 'bad@gmail.com' ? 'INVALID' : 'CATCH_ALL',
         };
-        return Response.json({ ...validation, status: 'PENDING', email_address_status: 'UNKNOWN' });
+        return Response.json({ ...validation, status: 'IN_PROGRESS', email_address_status: 'PENDING' });
       }
       checks.push('EmailAwesome result');
       assert.equal(check.searchParams.get('page_number'), '1');
@@ -326,10 +330,9 @@ test('missing, invalid and undeliverable email never reaches AutoBG and inconclu
   assert.deepEqual(checks, ['EmailAwesome submit', 'EmailAwesome result']);
   form.set('email', 'sales@dealership.example');
   const submitted = await f.upload(form);
-  assert.equal(submitted.status, 202);
-  assert.deepEqual(checks, ['EmailAwesome submit', 'EmailAwesome result', 'EmailAwesome submit', 'EmailAwesome result', 'AutoBG']);
-  await f.timers.advance(0);
-  assert.equal(f.job().imageUrl, imageUrl);
+  assert.equal(submitted.status, 400);
+  assert.equal((await submitted.json()).field, 'email');
+  assert.deepEqual(checks, ['EmailAwesome submit', 'EmailAwesome result', 'EmailAwesome submit', 'EmailAwesome result']);
 });
 test('confirmed mailboxes reuse one verification across concurrent submissions and restarts', async (t) => {
   const mailEnv = {
@@ -375,46 +378,120 @@ test('confirmed mailboxes reuse one verification across concurrent submissions a
   assert.deepEqual(checked, [address]);
 
   const unknown = 'unknown@example.org';
-  assert.equal((await submit(restarted, unknown)).status, 202);
-  assert.equal((await submit(restarted, unknown)).status, 202);
+  assert.equal((await submit(restarted, unknown)).status, 400);
+  assert.equal((await submit(restarted, unknown)).status, 400);
   assert.deepEqual(checked, [address, unknown, unknown]);
 
   time += 29 * 24 * 60 * 60 * 1000;
   assert.equal((await submit(restarted, address)).status, 202);
   assert.deepEqual(checked, [address, unknown, unknown, address]);
 });
-test('a slow mailbox check can populate the cache after the upload is accepted', async (t) => {
-  const { promise, resolve } = Promise.withResolvers();
-  const mailEnv = {
-    ...env,
-    EMAILAWESOME_API_KEY: 'test-mailbox-key',
-    DEMO_DB_PATH: join(tmpdir(), 'autopixel-verification-' + randomUUID() + '.sqlite'),
-  };
-  let checks = 0;
-  const address = 'slow@example.org';
-  const f = await fixture(t, {
-    env: mailEnv,
-    fetchImpl: async (url) => {
-      if (url.endsWith('/uploadWithTemplateCC')) return Response.json({ status: true, data: { batchID: '12345' } });
-      if (url.endsWith('/downloadImages-v2')) return Response.json(pending);
-      checks++;
-      await promise;
-      return Response.json({ id: 'slow-verification', status: 'COMPLETE', email_address: address, email_address_status: 'VALID' });
-    },
-  });
-  const first = f.form();
-  first.set('email', address);
-  try {
-    assert.equal((await f.upload(first)).status, 202);
-    assert.equal(f.job().email.verdict, 'unknown');
-  } finally {
-    resolve();
+test('the 15-second handoff starts AutoBG and resumes the same verification after a restart', async (t) => {
+  for (const [final, delayedReceipt] of [['VALID', false], ['INVALID', false], ['UNKNOWN', false], ['VALID', true]]) {
+    const { promise: submitted, resolve: markSubmitted } = Promise.withResolvers();
+    const mailEnv = {
+      ...env,
+      EMAILAWESOME_API_KEY: 'test-mailbox-key',
+      DEMO_DB_PATH: join(tmpdir(), 'autopixel-verification-' + randomUUID() + '.sqlite'),
+    };
+    let uploads = 0;
+    let checks = 0;
+    let verdict = 'PENDING';
+    let outage = false;
+    const sent = [];
+    const address = 'slow@example.org';
+    const id = randomUUID();
+    const validation = () => ({
+      id: 'slow-verification', status: verdict === 'PENDING' ? 'IN_PROGRESS' : 'COMPLETE',
+      email_address: address, email_address_status: verdict,
+      creation_date: new Date(1700000000000).toISOString(),
+    });
+    const options = {
+      env: mailEnv,
+      deliver: async (mail) => { sent.push(mail); return { accepted: [mail.to] }; },
+      fetchImpl: async (url, request) => {
+        if (url === imageUrl) return new Response(photo);
+        if (url.endsWith('/uploadWithTemplateCC')) {
+          uploads++;
+          return Response.json({ status: true, data: { batchID: '12345' } });
+        }
+        if (url.endsWith('/downloadImages-v2')) return Response.json(ready);
+        if (request.method === 'POST') {
+          checks++;
+          markSubmitted();
+          if (delayedReceipt) {
+            await delay(60000, undefined, { signal: request.signal });
+          }
+          return Response.json(validation());
+        }
+        if (outage) return Response.json({}, { status: 503 });
+        return Response.json({ results: [{
+          ...validation(), id: 'older-verification', status: 'COMPLETE', email_address_status: 'INVALID',
+          creation_date: new Date(1699990000000).toISOString(),
+        }, validation()] });
+      },
+    };
+    const f = await fixture(t, options);
+    const form = f.form(id);
+    form.set('email', address);
+    const request = f.upload(form);
+    await submitted;
+    await f.timers.advance(14999);
+    assert.equal(uploads, 0);
+    await f.timers.advance(1);
+    assert.deepEqual(await (await request).json(), { accepted: true, verificationPending: true });
+    await f.timers.advance(0);
+    assert.equal(uploads, 1);
+    assert.equal(f.job(id).state, 'ready');
+    assert.equal(sent.length, 0);
+    f.handler.close();
+
+    outage = true;
+    const restarted = await fixture(t, options);
+    await restarted.timers.advance(15000);
+    assert.equal(sent.length, 0);
+    outage = false;
+    verdict = final;
+    await restarted.timers.advance(15000);
+    if (final === 'VALID') {
+      for (let i = 0; i < 100 && !restarted.job(id).mail?.team?.sent; i++) await delay(20);
+      assert.deepEqual(sent.map((mail) => mail.to), [address, 'team@autopixelai.com']);
+      assert.match(sent[1].text, /Mailbox check: Deliverable/);
+    } else {
+      assert.equal(sent.length, 0);
+    }
+    assert.equal(checks, 1);
+    assert.equal(uploads, 1);
   }
-  const repeat = f.form();
-  repeat.set('email', address);
-  assert.equal((await f.upload(repeat)).status, 202);
-  assert.equal(f.job().email.verdict, 'deliverable');
-  assert.equal(checks, 1);
+});
+test('photo delivery falls back when EmailAwesome is down but rejects account errors', async (t) => {
+  for (const status of [503, 401, 402]) {
+    const sent = [];
+    const f = await fixture(t, {
+      env: { ...env, EMAILAWESOME_API_KEY: 'test-mailbox-key' },
+      deliver: async (mail) => { sent.push(mail); return { accepted: [mail.to] }; },
+      fetchImpl: async (url) => {
+        if (url === imageUrl) return new Response(photo);
+        if (url.endsWith('/uploadWithTemplateCC')) return Response.json({ status: true, data: { batchID: '12345' } });
+        if (url.endsWith('/downloadImages-v2')) return Response.json(ready);
+        assert.ok(url.startsWith('https://api.emailawesome.com/'));
+        return Response.json({ detail: 'private provider diagnostic' }, { status });
+      },
+    });
+    const response = await f.upload();
+    if (status === 503) {
+      assert.equal(response.status, 202);
+      await f.timers.advance(0);
+      for (let i = 0; i < 100 && !f.job().mail?.team?.sent; i++) await delay(20);
+      assert.equal(sent.length, 2);
+      assert.match(sent[1].text, /Verification service unavailable/);
+    } else {
+      assert.equal(response.status, 503);
+      assert.doesNotMatch(await response.text(), /private provider/);
+      assert.equal(f.job(), undefined);
+      assert.equal(sent.length, 0);
+    }
+  }
 });
 test('concurrent identical submissions reuse one upload; changed input conflicts', async (t) => {
   const f = await fixture(t),
@@ -634,8 +711,21 @@ test('queued job resumes after restart without another image upload', async (t) 
   assert.ok(second.calls.every((c) => c.url.endsWith('/downloadImages-v2')));
 });
 test('shared result scheduler stays under ninety requests in a rolling minute', async (t) => {
-  const f = await fixture(t, { responses: [pending] });
-  await Promise.all(Array.from({ length: 91 }, () => f.upload()));
+  const disk = { ...env, DEMO_DB_PATH: join(tmpdir(), 'autopixel-scheduler-' + randomUUID() + '.sqlite') };
+  const f = await fixture(t, { env: disk, responses: [pending] });
+  const forms = Array.from({ length: 91 }, () => f.form());
+  const db = new DatabaseSync(disk.DEMO_DB_PATH);
+  try {
+    const cache = db.prepare('INSERT INTO demo_verified_emails VALUES (?, ?)');
+    for (const form of forms) {
+      const key = createHmac('sha256', env.DEMO_JOB_SECRET).update(form.get('email')).digest('hex');
+      cache.run(key, f.timers.now());
+    }
+  } finally {
+    db.close();
+  }
+  const uploads = await Promise.all(forms.map((form) => f.upload(form)));
+  assert.ok(uploads.every((response) => response.status === 202));
   await f.timers.advance(0);
   const results = () => f.calls.filter((c) => c.url.endsWith('/downloadImages-v2')).length;
   assert.equal(results(), 90);

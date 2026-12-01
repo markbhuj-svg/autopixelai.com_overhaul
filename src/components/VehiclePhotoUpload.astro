@@ -21,7 +21,7 @@ import DialogCornerClose from './DialogCornerClose.astro';
     <div class="email-sent-mark" aria-hidden="true"><span></span></div>
     <div>
       <h3 id="photo-submitted-title" tabindex="-1">Photo submitted</h3>
-      <p>We’ll email your showroom photo to <strong id="photo-submitted-email"></strong> when it’s ready.</p>
+      <p>We’ll email your showroom photo to <strong id="photo-submitted-email"></strong> <span id="photo-submitted-when">when it’s ready.</span></p>
     </div>
   </div>
   <div class="photo-actions" hidden>
@@ -67,6 +67,7 @@ import DialogCornerClose from './DialogCornerClose.astro';
   const submitted = document.querySelector<HTMLElement>('#photo-submitted')!;
   const submittedTitle = document.querySelector<HTMLElement>('#photo-submitted-title')!;
   const submittedEmail = document.querySelector<HTMLElement>('#photo-submitted-email')!;
+  const submittedWhen = document.querySelector<HTMLElement>('#photo-submitted-when')!;
   const actions = document.querySelector<HTMLElement>('.photo-actions')!;
   const resetButton = document.querySelector<HTMLButtonElement>('.try-another')!;
   const emailDialog = document.querySelector<HTMLDialogElement>('#photo-email-dialog')!;
@@ -138,11 +139,16 @@ import DialogCornerClose from './DialogCornerClose.astro';
     const photo = current;
     if (!photo || photo.submitted || emailSend.getAttribute('aria-disabled') === 'true') return;
     const email = emailInput.value.trim();
-    emailFeedback.textContent = 'Checking your email and submitting your photo…';
+    emailFeedback.textContent = 'Checking your email…';
     showEmailIssue();
     emailSend.setAttribute('aria-disabled', 'true');
-    showStatus('Submitting your photo…');
+    showStatus(emailDialog.open ? '' : 'Checking your email…');
     indicator.hidden = false;
+    const checking = window.setTimeout(() => {
+      if (current !== photo) return;
+      emailFeedback.textContent = 'Submitting your photo…';
+      if (!emailDialog.open) showStatus('Submitting your photo…');
+    }, 15000);
     let feedback = retryMessage;
     let invalidEmail = false;
     try {
@@ -166,7 +172,10 @@ import DialogCornerClose from './DialogCornerClose.astro';
         return;
       }
       photo.submitted = true;
-      const deliveryMessage = `We’ll email your showroom photo to ${email} when it’s ready.`;
+      const when = result.verificationPending
+        ? 'once your address is verified and the photo is ready.'
+        : 'when it’s ready.';
+      const deliveryMessage = `We’ll email your showroom photo to ${email} ${when}`;
       emailReopen.hidden = true;
       emailTitle.textContent = 'You’re all set';
       emailDescription.textContent = `${deliveryMessage} You can close this page.`;
@@ -179,11 +188,13 @@ import DialogCornerClose from './DialogCornerClose.astro';
       imageSlot.replaceChildren();
       URL.revokeObjectURL(photo.original.src);
       submittedEmail.textContent = email;
+      submittedWhen.textContent = when;
       submitted.hidden = false;
       showStatus(emailDialog.open ? '' : deliveryMessage, true);
     } catch {
       feedback = retryMessage;
     } finally {
+      window.clearTimeout(checking);
       if (current === photo) {
         emailSend.removeAttribute('aria-disabled');
         if (!photo.submitted) {

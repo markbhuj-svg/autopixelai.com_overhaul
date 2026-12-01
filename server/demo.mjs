@@ -377,6 +377,10 @@ export function createDemoHandler({
           break;
         }
         if (closed) break;
+        if (['invalid', 'unverified', 'blocked'].includes(delivery.deliveryVerdict(record.email))) {
+          delivery.finish({ id: record.id, state: 'failed' });
+          continue;
+        }
         const photo = delivery.uploadPhoto(record.id);
         if (!photo) {
           delivery.finish({ id: record.id, state: 'failed' });
@@ -467,7 +471,7 @@ export function createDemoHandler({
           if (saved.digest !== image.digest || saved.email?.address !== image.email)
             throw fault(409, 'This upload reference belongs to a different photo or email.');
           if (saved.expiresAt <= now()) throw fault(410, 'This upload reference has expired.');
-          reply(res, 202, { accepted: true });
+          reply(res, 202, { accepted: true, ...(saved.email.verdict === 'pending' && { verificationPending: true }) });
           return;
         }
         const send = async () => {
@@ -492,7 +496,7 @@ export function createDemoHandler({
             extension: image.extension,
           }, image.data);
           wakeUploads();
-          return { status: 202, body: { accepted: true } };
+          return { status: 202, body: { accepted: true, ...(email.verdict === 'pending' && { verificationPending: true }) } };
         };
         const promise = send();
         submissions.set(image.id, { digest: image.digest, email: image.email, promise, expiresAt: now() + life });
