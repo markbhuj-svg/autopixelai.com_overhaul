@@ -3,8 +3,8 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="How the AutoPixelAI Android app uses and protects information.">
-    <title>AutoPixelAI Android App Privacy Policy</title>
+    <meta name="description" content="How the AutoPixelAI mobile app uses and protects information on Android and iOS.">
+    <title>AutoPixelAI Mobile App Privacy Policy</title>
     <style>
       :root {
         color-scheme: light dark;
@@ -30,17 +30,17 @@
   <body>
     <header><a href="https://www.autopixelai.com/">AutoPixelAI</a></header>
     <main>
-      <h1>AutoPixelAI Android App Privacy Policy</h1>
-      <p>Last updated <time datetime="2026-12-06">December 6, 2026</time></p>
-      <p>This policy explains how AutoPixelAI.com Inc. handles information in the AutoPixelAI Android app. Dealership teams use the app to photograph vehicles, submit photos for processing, and access the results in their AutoPixelAI workspace.</p>
+      <h1>AutoPixelAI Mobile App Privacy Policy</h1>
+      <p>Last updated <time datetime="2026-12-07">December 7, 2026</time></p>
+      <p>This policy explains how AutoPixelAI.com Inc. handles information in the AutoPixelAI mobile app for Android and iOS. Dealership teams use the app to photograph vehicles, submit photos for processing, and access the results in their AutoPixelAI workspace.</p>
 
       <h2>Information the app handles</h2>
       <ul>
         <li><strong>Account and sign-in.</strong> When you sign in, the app sends your email address and password to the authentication service. It receives a session token and uses your account details, including your name, email address, and account identifier, to load your workspace. If you change your password, the app sends the current and new passwords to the account service.</li>
         <li><strong>Vehicle and workspace information.</strong> The app sends the VIN or folder name you provide when starting a vehicle, and search terms when you search your vehicle history. It uses selected showroom templates, photo order, job identifiers, processing status, and credit or download information to manage your work.</li>
-        <li><strong>Camera and photos.</strong> The app uses your camera to scan VIN text and photograph vehicles. VIN recognition runs on the device. Starting a job sends the VIN or folder name to AutoPixelAI. When you submit a photo set, the app uploads the selected photos and related job information for processing. Photos may include license plates, people, or other details visible in the scene.</li>
-        <li><strong>Device features.</strong> The app uses motion sensor readings on the device to help level the camera. It uses app-private storage for temporary photos and files. When you download results, the app saves them to your device photo library and sends a download acknowledgement to AutoPixelAI. On older Android versions, saving may require storage permission.</li>
-        <li><strong>Scanner diagnostics.</strong> Google ML Kit reads VIN text on the device. Google receives technical information such as the app and Android versions, device model, a per-installation identifier, scanner settings, and performance and usage metrics. Google uses this information to maintain and improve ML Kit and detect abuse. ML Kit does not send the camera frames or recognized text to Google. See <a href="https://developers.google.com/ml-kit/terms#privacy">Google ML Kit’s privacy information</a>.</li>
+        <li><strong>Camera and photos.</strong> The app uses your camera to scan VIN text and photograph vehicles. VIN recognition runs on the device using Apple Vision on iOS and Google ML Kit on Android. Starting a job sends the VIN or folder name to AutoPixelAI. When you submit a photo set, the app uploads the selected photos and related job information for processing. Photos may include license plates, people, or other details visible in the scene.</li>
+        <li><strong>Device features.</strong> The app uses motion sensor readings on the device to help level the camera. It uses app-private storage for temporary photos and files. When you download results, the app saves them to your device photo library and sends a download acknowledgement to AutoPixelAI. On iOS, saving requests permission to add photos without reading your photo library. On older Android versions, saving may require storage permission.</li>
+        <li><strong>Android scanner diagnostics.</strong> The Android app uses Google ML Kit to read VIN text on the device. Google receives technical information such as the app and Android versions, device model, a per-installation identifier, scanner settings, and performance and usage metrics. Google uses this information to maintain and improve ML Kit and detect abuse. ML Kit does not send the camera frames or recognized text to Google. See <a href="https://developers.google.com/ml-kit/terms#privacy">Google ML Kit’s privacy information</a>.</li>
       </ul>
 
       <h2>How we use and share information</h2>
@@ -48,10 +48,10 @@
       <p>We use service providers to authenticate accounts, host the service, store and deliver photos, and process vehicle images. They receive the information needed to perform those functions. Users with access to your dealership workspace can view the information and results available to that workspace. Where your dealership has enabled an inventory or website integration, finished photos can be delivered to its selected provider.</p>
 
       <h2>How information is protected</h2>
-      <p>The app connects to its services over HTTPS and stores its session token in protected device storage. AutoPixelAI does not save your sign-in password in its own device storage. If you choose to save credentials through Android Autofill, your selected password manager controls that copy.</p>
+      <p>The app connects to its services over HTTPS and stores its session tokens in protected device storage, including the device’s Keychain on iOS. AutoPixelAI does not save your sign-in password in its own device storage. If you choose to save credentials through Android Autofill, your selected password manager controls that copy.</p>
 
       <h2>Retention and deletion</h2>
-      <p>The app keeps temporary capture files in its cache while you work. It clears the cache for that account when you start a new capture or leave the capture workflow. Photos you intentionally downloaded stay in your photo library until you remove them. Signing out removes the saved session from the app.</p>
+      <p>The app keeps temporary capture files in its private cache while you work. On iOS, it cleans up a capture batch after confirmed submission or cancellation. Files may remain in the cache after an interrupted or unsuccessful upload. Photos you intentionally downloaded stay in your photo library until you remove them. Signing out removes the saved session from the app.</p>
       <p>Service providers store account records, vehicle jobs, and uploaded and processed photos under the terms that apply to your dealership workspace. Retention depends on the type of record and your workspace’s service terms. Authorized users can request removal of a vehicle job in the app. To ask about retention for your workspace or request deletion of an account or other information, contact us using the email below.</p>
 
       <h2>Privacy requests and contact</h2>
