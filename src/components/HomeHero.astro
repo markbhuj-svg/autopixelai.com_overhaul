@@ -28,7 +28,10 @@ import { bookingUrl, campaignUrl } from '../site';
     <p>Guided capture and AI showroom backgrounds for your inventory.</p>
     <div class="hero-actions">
       <a class="button hero-cta" href={bookingUrl}>Book a demo</a>
-      <a class="button" href={`${campaignUrl}#offer-form`}>Claim the Holiday Gift</a>
+      <a class="button hero-holiday-cta" href={`${campaignUrl}#offer-form`}>
+        <span class="hero-gift-icon" aria-hidden="true"></span>
+        Claim the Holiday Gift
+      </a>
     </div>
   </div>
 </section>
@@ -207,6 +210,95 @@ import { bookingUrl, campaignUrl } from '../site';
   }
 
   .hero-cta:hover { background: var(--accent); color: var(--ink); }
+
+  .hero-holiday-cta {
+    position: relative;
+    isolation: isolate;
+    overflow: clip;
+    gap: 0.65rem;
+    border-color: #f1cf87;
+    color: #fff5df;
+    background: linear-gradient(135deg, #345544, #162e23 66%, #233e30);
+    box-shadow: 0 0 0 1px #ffdb8933, 0 0 1.05rem #f6ca7140, inset 0 1px #fff1c640;
+  }
+
+  .hero-holiday-cta:hover {
+    background: linear-gradient(135deg, #416552, #214031 66%, #30513f);
+    box-shadow: 0 0 0 1px #ffdb8966, 0 0 1.25rem #f6ca7166, inset 0 1px #fff1c66b;
+  }
+
+  .hero-holiday-cta:focus-visible { outline-color: #f1cf87; }
+
+  .hero-holiday-cta::before,
+  .hero-holiday-cta::after {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  .hero-holiday-cta::before {
+    background:
+      radial-gradient(circle at 7% 32%, #fff1cfaa 1px, transparent 2px),
+      radial-gradient(circle at 14% 75%, #fff1cf8c 1px, transparent 2px),
+      radial-gradient(circle at 23% 24%, #fff1cf9c 0.8px, transparent 1.8px),
+      radial-gradient(circle at 64% 82%, #fff1cf80 0.8px, transparent 1.8px),
+      radial-gradient(circle at 84% 20%, #fff1cf9c 1px, transparent 2px),
+      radial-gradient(circle at 92% 67%, #fff1cfb3 1.25px, transparent 2.25px),
+      radial-gradient(circle at 96% 35%, #fff1cf80 0.8px, transparent 1.8px);
+  }
+
+  .hero-holiday-cta::after {
+    opacity: 0;
+    background:
+      radial-gradient(circle at 9% 16%, #fff8e8 1px, transparent 2px),
+      radial-gradient(circle at 16% 51%, #fff8e8 1.5px, transparent 2.5px),
+      radial-gradient(circle at 36% 35%, #fff8e8 0.8px, transparent 1.8px),
+      radial-gradient(circle at 69% 1%, #fff8e8 1.2px, transparent 2.2px),
+      radial-gradient(circle at 82% 33%, #fff8e8 0.8px, transparent 1.8px),
+      radial-gradient(circle at 94% 14%, #fff8e8 1.5px, transparent 2.5px);
+  }
+
+  .hero-gift-icon {
+    position: relative;
+    flex: none;
+    inline-size: 0.95rem;
+    block-size: 0.7rem;
+    margin-block-start: 0.22rem;
+    border: 1px solid #f8dfa5;
+    border-radius: 0.12rem;
+    background: linear-gradient(90deg, #9b3643 41%, #f8dfa5 41% 59%, #9b3643 59%);
+  }
+
+  .hero-gift-icon::before, .hero-gift-icon::after {
+    content: '';
+    position: absolute;
+    inset-block-end: 100%;
+    inset-inline-end: 50%;
+    inline-size: 0.32rem;
+    block-size: 0.24rem;
+    border: 1px solid #f8dfa5;
+    border-radius: 60% 45% 0 65%;
+    rotate: 15deg;
+  }
+
+  .hero-gift-icon::after {
+    inset-inline: 50% auto;
+    scale: -1 1;
+    rotate: -15deg;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .hero-holiday-cta::after { animation: holiday-cta-flurry 4.6s linear both; }
+    :global(body:has(#holiday-offer[open])) .hero-holiday-cta::after { animation: none; }
+
+    @keyframes holiday-cta-flurry {
+      from { opacity: 0; translate: -0.2rem -0.65rem; }
+      18% { opacity: 0.75; }
+      to { opacity: 0; translate: 0.4rem 1.45rem; }
+    }
+  }
 
   @media (max-width: 45rem) {
     h1 { font-size: calc(clamp(1.5rem, 8.4vw, 3.75rem) * var(--headline-scale)); }
