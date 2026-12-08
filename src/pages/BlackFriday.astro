@@ -41,6 +41,7 @@ const meetingUrl = 'https://calendar.google.com/calendar/u/0/appointments/schedu
   </section>
 
   <section id="offer-form" class="product-section offer-section" aria-labelledby="offer-heading">
+    <img class="offer-gifts" src="/media/holiday-gifts.webp" width="640" height="640" alt="" loading="lazy" decoding="async" />
     <HolidaySnow />
     <div class="wrap product-split">
       <div class="offer-intro">
@@ -55,7 +56,6 @@ const meetingUrl = 'https://calendar.google.com/calendar/u/0/appointments/schedu
             <a href="mailto:team@autopixelai.com">team@autopixelai.com</a>
           </address>
         </div>
-        <img class="offer-gifts" src="/media/holiday-gifts.webp" width="640" height="640" alt="" loading="lazy" decoding="async" />
       </div>
       <form id="holiday-offer-form" class="offer-form" method="post" action="/api/leads" aria-labelledby="offer-heading" novalidate>
         <HolidayLights compact />
@@ -202,18 +202,21 @@ const meetingUrl = 'https://calendar.google.com/calendar/u/0/appointments/schedu
   }
   .holiday-integration .text-link { color: var(--accent); }
   .offer-section {
+    --gift-stack-width: clamp(18rem, 28vw, 30rem);
     position: relative;
     isolation: isolate;
     scroll-margin-block-start: 4.75rem;
     background: radial-gradient(ellipse at 80% 48%, #17251b, transparent 65%);
   }
   .offer-section .product-split { align-items: start; }
-  .offer-intro { position: relative; }
+  .offer-intro { padding-block-end: calc(var(--gift-stack-width) - 3rem); }
   .offer-gifts {
-    display: block;
-    inline-size: min(65%, 15rem);
+    position: absolute;
+    z-index: -1;
+    inset-block-end: 0;
+    inset-inline-start: 0;
+    inline-size: var(--gift-stack-width);
     block-size: auto;
-    margin-block-start: 0.8rem;
     pointer-events: none;
   }
   .offer-contact h3 { font-size: 1.2rem; }
@@ -263,11 +266,10 @@ const meetingUrl = 'https://calendar.google.com/calendar/u/0/appointments/schedu
       background-position: left top, left top 3.5rem;
       opacity: 0.42;
     }
-    .offer-gifts {
-      position: absolute;
-      inset: auto 0 0 auto;
-      inline-size: min(34%, 8rem);
-      opacity: 0.78;
+    .offer-section {
+      --gift-stack-width: clamp(10rem, 49vw, 14rem);
+      padding-block-end: calc(var(--gift-stack-width) + 1rem);
     }
+    .offer-intro { padding-block-end: 0; }
   }
 </style>
