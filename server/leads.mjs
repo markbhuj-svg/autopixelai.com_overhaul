@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { companyTypes } from '../src/lead-options.mjs';
-import { createMailSender, emailPattern, teamEmail as recipient } from './mail.mjs';
+import { createMailSender, emailPattern, escapeMailHtml, teamEmail as recipient } from './mail.mjs';
 
 const unavailable = 'We couldn’t confirm your enquiry. Please try again or email team@autopixelai.com.';
 const invalid = 'Please check the required fields and complete the security check.';
@@ -28,6 +28,36 @@ function isSameOrigin(origin, host) {
   if (!origin) return true;
   try { return new URL(origin).host === host; }
   catch { return false; }
+}
+
+function holidayGiftNotification(lead, name, receivedAt) {
+  const title = 'New Year End Holiday Gift request';
+  const offer = 'Two months free on a monthly AutoPixelAI package, with website and listing integration included.';
+  const followUp = 'Reply to this email to follow up with the requester and help them book a meeting.';
+  const fields = [
+    ['Name', name],
+    ['Email', lead.email],
+    ['Dealership', lead.company],
+    ['Received (UTC)', new Date(receivedAt).toISOString()],
+    ['Reference', lead.leadId],
+    ['Company type', lead.companyType],
+    ['Phone', lead.phone],
+    ['Notes', lead.message],
+  ].filter(([, value]) => value);
+  const details = fields.map(([label, value]) =>
+    `<dt style="margin-top:12px;color:#f3d28f;font-size:13px">${label}</dt><dd style="margin:0;overflow-wrap:anywhere;white-space:pre-wrap">${escapeMailHtml(value)}</dd>`
+  ).join('');
+  return {
+    subject: `${title} · ${lead.company}`,
+    text: [title, offer, fields.map(([label, value]) => `${label}: ${value}`).join('\n'), followUp].join('\n\n'),
+    html: `<div style="max-width:520px;margin:0 auto;padding:24px;border:1px solid #766649;border-radius:12px;background:#142119;color:#f5f0e8;font:16px/1.45 Arial,sans-serif">
+      <p style="margin:0;color:#f3d28f;font-weight:bold">AutoPixelAI</p>
+      <h1 style="margin:12px 0;font-size:25px;line-height:1.2">${title}</h1>
+      <p style="margin:0">${offer}</p>
+      <dl style="margin:18px 0">${details}</dl>
+      <p style="margin:0;padding-top:16px;border-top:1px solid #766649">${followUp}</p>
+    </div>`,
+  };
 }
 
 export function createLeadRoutes({ env = process.env, verify = fetch, deliver } = {}) {
@@ -90,19 +120,22 @@ export function createLeadRoutes({ env = process.env, verify = fetch, deliver } 
         return { status: 400, body: { message: 'Please complete the security check again.' } };
       }
 
-      const campaign = /^\/BlackFriday\/?$/.test(lead.sourcePage);
-      const lines = [
-        `Reference: ${lead.leadId}`, `Name: ${[lead.firstName, lead.lastName].filter(Boolean).join(' ')}`,
-        `Email: ${lead.email}`, `Dealership or company: ${lead.company}`, `Company type: ${lead.companyType || 'Not provided'}`,
-        `Phone: ${lead.phone || 'Not provided'}`, `Page: ${lead.sourcePage}`, `Topic: ${lead.requestType}`,
-        ...(campaign ? [`Offer request recorded at (UTC): ${new Date(receivedAt).toISOString()}`] : []), '', lead.message,
-      ];
+      const name = [lead.firstName, lead.lastName].filter(Boolean).join(' ');
+      const notification = /^\/BlackFriday\/?$/.test(lead.sourcePage)
+        ? holidayGiftNotification(lead, name, receivedAt)
+        : {
+          subject: `Demo enquiry: ${lead.company}`,
+          text: [
+            `Reference: ${lead.leadId}`, `Name: ${name}`,
+            `Email: ${lead.email}`, `Dealership or company: ${lead.company}`, `Company type: ${lead.companyType || 'Not provided'}`,
+            `Phone: ${lead.phone || 'Not provided'}`, `Page: ${lead.sourcePage}`, `Topic: ${lead.requestType}`, '', lead.message,
+          ].join('\n'),
+        };
       const mail = await deliver({
         from: { name: 'AutoPixelAI Website', address: user },
         to: recipient, replyTo: { address: lead.email },
-        subject: `${campaign ? 'Year End Holiday Gift' : 'Demo'} enquiry: ${lead.company}`,
         messageId: `<${lead.leadId}@autopixelai.com>`,
-        text: lines.join('\n'),
+        ...notification,
       });
       if (!mail.accepted?.some((address) => address.toLowerCase() === recipient)) throw Error('Delivery was not accepted');
       return { status: 202, body: { reference: lead.leadId } };

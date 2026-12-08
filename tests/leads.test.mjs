@@ -22,8 +22,8 @@ test('lead delivery requires consent and a matching Turnstile result, and dedupl
     },
   });
   const data = {
-    firstName: 'Sample', lastName: 'Dealer', email: 'buyer@example.com', company: 'Sample Motors',
-    companyType: 'Dealer group', consent: true, sourcePage: '/BlackFriday', requestType: 'holiday-gift',
+    firstName: 'Sample', lastName: 'Dealer', email: 'buyer@example.com', company: 'Sample & <Family> Motors',
+    consent: true, sourcePage: '/BlackFriday', requestType: 'holiday-gift',
     leadId: randomUUID(), turnstileToken: 'example.com',
   };
   function submit(body, origin = 'https://example.com') {
@@ -46,8 +46,14 @@ test('lead delivery requires consent and a matching Turnstile result, and dedupl
   assert.equal(verified, 2);
   assert.equal(sent.length, 1);
   assert.equal(sent[0].to, 'team@autopixelai.com');
-  assert.match(sent[0].subject, /^Year End Holiday Gift enquiry:/);
-  assert.match(sent[0].text, /Offer request recorded at \(UTC\)/);
+  assert.equal(sent[0].subject, 'New Year End Holiday Gift request · Sample & <Family> Motors');
+  assert.deepEqual(sent[0].replyTo, { address: data.email });
+  assert.match(sent[0].text, /Name: Sample Dealer\nEmail: buyer@example\.com\nDealership: Sample & <Family> Motors/);
+  assert.match(sent[0].text, /Received \(UTC\):/);
+  assert.match(sent[0].text, /Reply to this email/);
+  assert.doesNotMatch(sent[0].text, /Not provided|\bPage:|\bTopic:/);
+  assert.match(sent[0].html, /Sample &amp; &lt;Family&gt; Motors/);
+  assert.doesNotMatch(sent[0].html, /<Family>/);
   assert.equal((await submit({ ...data, company: 'Changed company' })).code, 409);
 
   const off = createLeadRoutes({ env: {} });

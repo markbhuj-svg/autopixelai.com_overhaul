@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import { setTimeout as delay } from 'node:timers/promises';
 import sharp from 'sharp';
-import { createMailSender, emailPattern, teamEmail } from './mail.mjs';
+import { createMailSender, emailPattern, escapeMailHtml as escape, teamEmail } from './mail.mjs';
 
 export const qaWindow = 24 * 60 * 60 * 1000;
 const retention = 7 * qaWindow;
@@ -42,10 +42,6 @@ async function canReceiveMail(domain) {
   return addresses.some((result) => result.status === 'fulfilled' ||
     !['ENODATA', 'ENOTFOUND'].includes(result.reason?.code));
 }
-
-const escape = (value) => value.replace(/[&<>"']/g, (char) => ({
-  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
-})[char]);
 
 export function demoMessage({ subject, paragraphs, action, url, branding, attachments }) {
   const text = [
