@@ -5,7 +5,7 @@ import { tryPhotoUrl } from '../site';
 type Props = { meetingUrl?: string };
 const { meetingUrl } = Astro.props;
 const copy = meetingUrl ? {
-  title: 'Black Friday',
+  title: 'Holiday gift',
   outcome: 'request received.',
   description: 'We’ve recorded your request for two free months. Our team will email you a link to book a call and go over the offer.',
   action: 'Book My Offer Call',
@@ -18,7 +18,7 @@ const copy = meetingUrl ? {
   href: tryPhotoUrl,
 };
 ---
-<dialog id="lead-confirmation" class="lead-confirmation dialog-corner-shell" closedby="any" aria-labelledby="lead-confirmation-title" aria-describedby="lead-confirmation-detail">
+<dialog id="lead-confirmation" class:list={['lead-confirmation dialog-corner-shell', { 'holiday-confirmation': meetingUrl }]} closedby="any" aria-labelledby="lead-confirmation-title" aria-describedby="lead-confirmation-detail">
   <div class="confirmation-panel">
     <div class="confirmation-check" aria-hidden="true"></div>
     <h2 id="lead-confirmation-title">{copy.title} <strong>{copy.outcome}</strong></h2>
@@ -51,6 +51,13 @@ const copy = meetingUrl ? {
   }
 
   .lead-confirmation::backdrop { background: #030201dc; }
+
+  .holiday-confirmation { --accent: #f3d28f; }
+  .holiday-confirmation .confirmation-panel {
+    border-color: #766649;
+    background: radial-gradient(ellipse at top left, #263e2f, transparent 80%), #101c16;
+  }
+  .holiday-confirmation :is(.confirmation-check, .confirmation-contact) { border-color: #766649; }
 
   .confirmation-check {
     display: grid;

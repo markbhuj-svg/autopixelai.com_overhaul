@@ -23,7 +23,7 @@ test('lead delivery requires consent and a matching Turnstile result, and dedupl
   });
   const data = {
     firstName: 'Sample', lastName: 'Dealer', email: 'buyer@example.com', company: 'Sample Motors',
-    companyType: 'Dealer group', consent: true, sourcePage: '/BlackFriday', requestType: 'black-friday',
+    companyType: 'Dealer group', consent: true, sourcePage: '/BlackFriday', requestType: 'holiday-gift',
     leadId: randomUUID(), turnstileToken: 'example.com',
   };
   function submit(body, origin = 'https://example.com') {
@@ -46,6 +46,7 @@ test('lead delivery requires consent and a matching Turnstile result, and dedupl
   assert.equal(verified, 2);
   assert.equal(sent.length, 1);
   assert.equal(sent[0].to, 'team@autopixelai.com');
+  assert.match(sent[0].subject, /^Year End Holiday Gift enquiry:/);
   assert.match(sent[0].text, /Offer request recorded at \(UTC\)/);
   assert.equal((await submit({ ...data, company: 'Changed company' })).code, 409);
 

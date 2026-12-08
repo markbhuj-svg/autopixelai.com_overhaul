@@ -100,7 +100,7 @@ export function createLeadRoutes({ env = process.env, verify = fetch, deliver } 
       const mail = await deliver({
         from: { name: 'AutoPixelAI Website', address: user },
         to: recipient, replyTo: { address: lead.email },
-        subject: `${campaign ? 'Black Friday' : 'Demo'} enquiry: ${lead.company}`,
+        subject: `${campaign ? 'Year End Holiday Gift' : 'Demo'} enquiry: ${lead.company}`,
         messageId: `<${lead.leadId}@autopixelai.com>`,
         text: lines.join('\n'),
       });

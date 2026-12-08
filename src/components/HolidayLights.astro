@@ -1,0 +1,60 @@
+---
+interface Props {
+  compact?: boolean;
+}
+
+const { compact = false } = Astro.props;
+const bulbs = Array.from({ length: compact ? 8 : 16 });
+---
+
+<div class:list={['holiday-lights', { compact }]} aria-hidden="true">
+  {bulbs.map(() => <span></span>)}
+</div>
+
+<style>
+  .holiday-lights {
+    position: absolute;
+    z-index: 1;
+    inset: 0 2.5% auto;
+    display: grid;
+    grid-template-columns: repeat(16, minmax(0, 1fr));
+    pointer-events: none;
+  }
+
+  .compact { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+
+  span {
+    --bulb: #f6d99e;
+    --tilt: -12deg;
+    position: relative;
+    block-size: 0.42rem;
+    border-block-end: 1px solid rgb(167 161 119 / 0.32);
+    border-radius: 0 0 50% 50%;
+  }
+
+  span:nth-child(4n + 2) { --bulb: #d38680; --tilt: 14deg; }
+  span:nth-child(4n + 3) { --bulb: #ffe4b6; --tilt: -5deg; }
+  span:nth-child(4n) { --bulb: #93bca2; --tilt: 8deg; }
+
+  span::after {
+    content: '';
+    position: absolute;
+    inset: calc(100% - 1px) auto auto 50%;
+    inline-size: 0.24rem;
+    block-size: 0.36rem;
+    border-radius: 38% 38% 55% 55%;
+    background: var(--bulb);
+    box-shadow: 0 0 0.45rem color-mix(in srgb, var(--bulb) 62%, transparent);
+    translate: -50% 0;
+    rotate: var(--tilt);
+  }
+
+  @media (max-width: 42rem) {
+    .holiday-lights { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+    .holiday-lights:not(.compact) span:nth-child(n + 9) { display: none; }
+  }
+
+  @media (forced-colors: active) {
+    .holiday-lights { display: none; }
+  }
+</style>

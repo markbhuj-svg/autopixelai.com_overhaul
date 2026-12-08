@@ -1,12 +1,14 @@
 ---
 import SiteLogo from './SiteLogo.astro';
-import { bookingUrl, campaignUrl, signInUrl, siteLinks } from '../site';
+import HolidayLights from './HolidayLights.astro';
+import { bookingUrl, campaignLabel, campaignUrl, signInUrl, siteLinks } from '../site';
 
 const { currentPath } = Astro.props;
-const navLinks = [...siteLinks, { href: campaignUrl, label: 'Black Friday' }];
+const navLinks = [...siteLinks, { href: campaignUrl, label: campaignLabel }];
 ---
 <div class="site-header-slot">
   <header class="site-header">
+    <div class="header-lights"><HolidayLights /></div>
     <div class="site-header-inner wrap">
       <SiteLogo />
       <nav class="desktop-nav" aria-label="Main navigation">
@@ -14,7 +16,7 @@ const navLinks = [...siteLinks, { href: campaignUrl, label: 'Black Friday' }];
       </nav>
       <div class="header-actions">
         <a class="sign-in" href={signInUrl}>Sign in</a>
-        <a class="header-offer mobile-offer" href={campaignUrl} aria-current={currentPath === campaignUrl ? 'page' : undefined}>Black Friday</a>
+        <a class="header-offer mobile-offer" href={campaignUrl} aria-current={currentPath === campaignUrl ? 'page' : undefined}>{campaignLabel}</a>
         <a class="button button-outline header-book" href={bookingUrl} aria-current={currentPath === bookingUrl ? 'page' : undefined}>
           Book a demo <span class="header-book-icon" aria-hidden="true"><span class="arrow"></span></span>
         </a>
@@ -59,6 +61,9 @@ const navLinks = [...siteLinks, { href: campaignUrl, label: 'Black Friday' }];
     z-index: 2;
     background: var(--background);
   }
+
+  .header-lights { position: absolute; inset: 0 0 auto; pointer-events: none; }
+  .site-header[data-floating] .header-lights { display: none; }
 
   .site-header-inner {
     position: relative;

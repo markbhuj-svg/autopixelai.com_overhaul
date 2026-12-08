@@ -1,25 +1,27 @@
 ---
 import DialogCornerClose from './DialogCornerClose.astro';
+import HolidayLights from './HolidayLights.astro';
 import SiteLogo from './SiteLogo.astro';
-import { campaignUrl } from '../site';
+import { campaignName, campaignUrl } from '../site';
 ---
 
-<dialog id="black-friday-offer" class="dialog-corner-shell" closedby="any" aria-labelledby="black-friday-title" aria-describedby="black-friday-description">
+<dialog id="holiday-offer" class="dialog-corner-shell" closedby="any" aria-labelledby="holiday-offer-title" aria-describedby="holiday-offer-description">
   <div class="offer-layout">
     <img class="offer-image" src="/media/showrooms/copper-atelier.webp" width="1280" height="960" fetchpriority="low" decoding="async" alt="" />
     <div class="offer-copy">
+      <HolidayLights compact />
       <SiteLogo />
-      <h2 id="black-friday-title">Black Friday.<strong>2 months free.</strong></h2>
-      <p id="black-friday-description">Get two months free on any monthly package, with website and listing integration included.</p>
-      <a class="button offer-claim" href={`${campaignUrl}#offer-form`}>Claim the offer <span class="arrow" aria-hidden="true"></span></a>
+      <h2 id="holiday-offer-title">{campaignName}</h2>
+      <p id="holiday-offer-description"><strong>2 months free.</strong> On any monthly package, with website and listing integration included.</p>
+      <a class="button offer-claim" href={`${campaignUrl}#offer-form`}>Claim the Holiday Gift <span class="arrow" aria-hidden="true"></span></a>
     </div>
   </div>
-  <DialogCornerClose label="Close Black Friday offer" />
+  <DialogCornerClose label="Close holiday offer" />
 </dialog>
 
 <script>
-  const dialog = document.querySelector<HTMLDialogElement>('#black-friday-offer')!;
-  const sessionKey = 'autopixelai-black-friday-seen';
+  const dialog = document.querySelector<HTMLDialogElement>('#holiday-offer')!;
+  const sessionKey = 'autopixelai-year-end-holiday-gift-seen';
 
   function hasSeenOffer() {
     try { return sessionStorage.getItem(sessionKey) === '1'; }
@@ -47,6 +49,7 @@ import { campaignUrl } from '../site';
 
 <style>
   dialog {
+    --accent: #f3d28f;
     inline-size: min(64.5rem, calc(100% - 1rem));
   }
 
@@ -61,43 +64,49 @@ import { campaignUrl } from '../site';
     max-block-size: var(--dialog-panel-height);
     overflow: auto;
     overscroll-behavior: contain;
-    border: 1px solid #695041;
+    border: 1px solid #84704c;
     border-radius: 1rem;
-    background: radial-gradient(ellipse at 13% 0%, #40271c, transparent 78%), #1b1410;
+    background: radial-gradient(ellipse at 0% 0%, #263e2f, transparent 76%), #101c16;
   }
 
   .offer-copy {
     position: relative;
     grid-area: 1 / 1;
-    padding: clamp(1rem, 1.8vw, 2.25rem) clamp(1.25rem, 2.5vw, 2.25rem);
-    align-self: center;
+    padding: clamp(2.1rem, 3.5vw, 3.75rem) clamp(1.25rem, 2.5vw, 2.5rem);
+    align-content: center;
   }
 
-  .offer-copy :global(.site-logo) { inline-size: 8rem; }
+  .offer-copy :global(.site-logo) { inline-size: 7.25rem; }
   .offer-copy h2 {
-    margin-block: 1rem 0.75rem;
-    font: 700 clamp(2.5rem, 5.2vw, 4.1rem)/0.94 var(--display);
+    margin-block: 0.55rem 0.8rem;
+    font: 700 clamp(2.5rem, 4.5vw, 4.25rem)/0.96 var(--display);
     letter-spacing: -0.027em;
+    text-wrap: balance;
   }
 
-  .offer-copy strong { display: block; color: var(--accent); font-weight: inherit; }
-  .offer-copy p { max-inline-size: 34ch; color: #e5cfc1; }
+  .offer-copy strong {
+    display: block;
+    margin-block-end: 0.4rem;
+    color: var(--accent);
+    font: 700 clamp(1.55rem, 3vw, 2.4rem)/1.1 var(--display);
+  }
+  .offer-copy p { max-inline-size: 35ch; color: #e1ded1; }
   .offer-claim { margin-block-start: 1.25rem; }
 
   .offer-image {
     grid-area: 1 / 2;
-    align-self: center;
     inline-size: 100%;
-    block-size: auto;
-    object-fit: contain;
+    block-size: 100%;
+    min-block-size: 0;
+    object-fit: cover;
   }
 
   @media (max-width: 55rem) {
     dialog { inline-size: min(34rem, calc(100% - 1rem)); }
     .offer-layout { grid-template-columns: minmax(0, 1fr); }
-    .offer-image { grid-area: 1 / 1; }
-    .offer-copy { grid-area: 2 / 1; padding: 1.15rem clamp(1.15rem, 5vw, 2rem) 1.45rem; }
-    .offer-copy h2 { margin-block: 1rem 0.65rem; font-size: clamp(3rem, 10vw, 4.5rem); }
+    .offer-image { grid-area: 1 / 1; block-size: auto; }
+    .offer-copy { grid-area: 2 / 1; padding: 1.65rem clamp(1.15rem, 5vw, 2rem) 1.45rem; }
+    .offer-copy h2 { font-size: clamp(2.25rem, 8.6vw, 3.5rem); }
     .offer-claim { margin-block-start: 1rem; }
   }
 

@@ -1,32 +1,35 @@
 ---
 import SiteLayout from '../layouts/SiteLayout.astro';
+import HolidayLights from '../components/HolidayLights.astro';
 import LeadConfirmation from '../components/LeadConfirmation.astro';
 import PhotoComparison from '../components/PhotoComparison.astro';
 import { companyTypes } from '../lead-options.mjs';
-import { campaignUrl } from '../site';
+import { campaignName, campaignUrl } from '../site';
 import '../styles/product.css';
 
 const meetingUrl = 'https://calendar.google.com/calendar/u/0/appointments/schedules/AcZssZ3slqCFKwEyJolW8dq6lsPh2uymHWEZwACtTdVOamZtjklwiFjAIrt2_tGn1qOpmYpa53IU1CTD';
 ---
 <SiteLayout
-  title="Black Friday Vehicle Photography Offer"
-  description="Register for two free months on an AutoPixelAI monthly package with free website and listing integration."
+  title={campaignName}
+  description="Claim the AutoPixelAI Year End Holiday Gift. Get two months free on any monthly package, with website and listing integration included."
   path={campaignUrl}
 >
   <section class="product-hero campaign">
     <div class="wrap product-split">
       <div>
-        <h1>Black Friday.<br /><strong>2 months free.</strong></h1>
-        <p class="product-lead">Give every vehicle listing a showroom-ready look. Bring your dealership’s photos into AutoPixelAI and get two months free when you sign up for a monthly package.</p>
+        <p class="campaign-byline">From AutoPixelAI</p>
+        <h1>{campaignName}</h1>
+        <p class="campaign-benefit">2 months free.</p>
+        <p class="product-lead">Give every vehicle listing a showroom-ready look. Sign up for any monthly package and get two months free, with website and listing integration included.</p>
         <div class="product-actions">
-          <a class="button" href="#offer-form">Get 2 months free <span class="arrow" aria-hidden="true"></span></a>
+          <a class="button" href="#offer-form">Claim the Holiday Gift <span class="arrow" aria-hidden="true"></span></a>
         </div>
       </div>
       <PhotoComparison />
     </div>
   </section>
 
-  <section class="product-callout">
+  <section class="product-callout holiday-integration">
     <div class="wrap">
       <div>
         <h2>Free integration.</h2>
@@ -39,7 +42,7 @@ const meetingUrl = 'https://calendar.google.com/calendar/u/0/appointments/schedu
   <section id="offer-form" class="product-section offer-section" aria-labelledby="offer-heading">
     <div class="wrap product-split">
       <div>
-        <h2 id="offer-heading">Register for the Black Friday offer.</h2>
+        <h2 id="offer-heading">Claim your Holiday Gift.</h2>
         <p class="product-lead">Send your details to record the date of your offer request. We’ll email you a link to book a meeting.</p>
         <div class="offer-contact">
           <h3>Ready to book?</h3>
@@ -51,7 +54,8 @@ const meetingUrl = 'https://calendar.google.com/calendar/u/0/appointments/schedu
           </address>
         </div>
       </div>
-      <form id="black-friday-form" class="offer-form" method="post" action="/api/leads" aria-labelledby="offer-form-title">
+      <form id="holiday-offer-form" class="offer-form" method="post" action="/api/leads" aria-labelledby="offer-form-title">
+        <HolidayLights compact />
         <h3 id="offer-form-title">Tell us about your team.</h3>
         <p data-lead-note hidden>This is a local preview. Your details stay in this browser.</p>
         <div class="offer-fields">
@@ -73,7 +77,7 @@ const meetingUrl = 'https://calendar.google.com/calendar/u/0/appointments/schedu
         <label class="offer-consent"><input type="checkbox" name="consent" required /> I agree to be contacted about this enquiry. *</label>
         <div hidden><label>Leave this field empty <input name="contactWebsite" tabindex="-1" autocomplete="off" /></label></div>
         <div data-lead-security></div>
-        <button class="button" type="submit" disabled>Get the Black Friday Deal</button>
+        <button class="button" type="submit" disabled>Claim the Holiday Gift</button>
         <p class="offer-form-status" role="status" data-lead-status></p>
         <noscript><p>Enable JavaScript to submit this enquiry, or email team@autopixelai.com.</p></noscript>
       </form>
@@ -85,9 +89,9 @@ const meetingUrl = 'https://calendar.google.com/calendar/u/0/appointments/schedu
 <script>
   import { bindLeadForm } from '../lead-form';
 
-  const form = document.querySelector<HTMLFormElement>('#black-friday-form')!;
+  const form = document.querySelector<HTMLFormElement>('#holiday-offer-form')!;
   bindLeadForm(form, {
-    requestType: 'black-friday',
+    requestType: 'holiday-gift',
     preview: () => {
       form.querySelector('[data-lead-status]')!.textContent = 'Your enquiry is ready to submit on the live site.';
     },
@@ -95,8 +99,32 @@ const meetingUrl = 'https://calendar.google.com/calendar/u/0/appointments/schedu
 </script>
 
 <style>
-  .campaign { background: linear-gradient(var(--background), #17100d 40% 60%, var(--background)); }
-  .campaign h1 strong { font-weight: inherit; color: var(--accent); }
+  .campaign, .holiday-integration, .offer-section { --accent: #f3d28f; }
+  .campaign {
+    background: radial-gradient(ellipse at 22% 42%, #24392b, transparent 68%),
+      linear-gradient(var(--background), #0d1a13 40% 72%, var(--background));
+  }
+  .campaign-byline {
+    margin-block-end: 0.65rem;
+    color: var(--accent);
+    font-size: 0.8rem;
+    font-weight: 650;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+  .campaign h1 { max-inline-size: 12ch; text-wrap: balance; }
+  .campaign-benefit {
+    margin-block-start: 0.8rem;
+    color: var(--accent);
+    font: 700 clamp(2rem, 1.25rem + 2.6vw, 3.7rem)/1 var(--display);
+  }
+  .campaign .product-lead { margin-block-start: 0.8rem; }
+  .holiday-integration {
+    border-block: 1px solid #4d533c;
+    background: #142119;
+  }
+  .holiday-integration .text-link { color: var(--accent); }
+  .offer-section { background: radial-gradient(ellipse at 80% 48%, #17251b, transparent 65%); }
   .offer-section .product-split { align-items: start; }
   .offer-contact h3 { font-size: 1.2rem; }
   .offer-contact p, .offer-contact address { color: var(--muted); }
@@ -104,9 +132,11 @@ const meetingUrl = 'https://calendar.google.com/calendar/u/0/appointments/schedu
   .offer-contact a:hover { color: var(--accent); }
 
   .offer-form {
-    padding: clamp(1.1rem, 4vw, 3rem);
-    border: 1px solid var(--rule);
-    background: var(--panel);
+    position: relative;
+    padding: clamp(1.75rem, 4vw, 3rem) clamp(1.1rem, 4vw, 3rem);
+    border: 1px solid #766649;
+    border-radius: 1rem;
+    background: radial-gradient(ellipse at top left, #23382b, transparent 80%), #101a14;
   }
   .offer-form h3 { font: 700 clamp(2.3rem, 1.75rem + 1.8vw, 3.5rem)/1 var(--display); }
   .offer-form p { color: var(--muted); }
@@ -123,10 +153,11 @@ const meetingUrl = 'https://calendar.google.com/calendar/u/0/appointments/schedu
     inline-size: 100%;
     min-block-size: 2.85rem;
     padding: 0.55rem 0.65rem;
-    border: 1px solid #857365;
+    border: 1px solid #797765;
+    border-radius: 0.35rem;
     font: inherit;
     color: var(--text);
-    background: var(--background);
+    background: #0d1510;
   }
   .offer-fields textarea { resize: vertical; }
   .offer-consent { display: flex; align-items: start; gap: 0.55rem; margin-block: 1rem; }

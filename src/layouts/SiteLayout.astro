@@ -2,7 +2,7 @@
 import '../styles/global.css';
 import SiteHeader from '../components/SiteHeader.astro';
 import SiteLogo from '../components/SiteLogo.astro';
-import { bookingUrl, campaignUrl, signInUrl, siteLinks } from '../site';
+import { bookingUrl, campaignLabel, campaignUrl, signInUrl, siteLinks } from '../site';
 
 interface Props {
   title: string;
@@ -82,7 +82,7 @@ const canonical = new URL(path, Astro.site);
               <ul>
                 <li><a class="footer-demo" href={bookingUrl}>Book a demo</a></li>
                 <li><a href={signInUrl}>Sign in</a></li>
-                <li><a href={campaignUrl}>Black Friday</a></li>
+                <li><a href={campaignUrl}>{campaignLabel}</a></li>
               </ul>
             </div>
           </nav>

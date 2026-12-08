@@ -166,17 +166,19 @@ test('every launch route is built, linked, and included in the sitemap', async (
   }
 
   assert.ok(home.includes('href="/BlackFriday#offer-form"'));
-  assert.match(home, /<dialog[^>]*id="black-friday-offer"/);
+  assert.match(home, /<dialog[^>]*id="holiday-offer"/);
+  assert.match(home, /Year End Holiday Gift/);
+  assert.match(home, /holiday-lights[^>]*aria-hidden="true"/);
   assert.match(home, /<link rel="icon"[^>]*href="\/favicon\.png"/);
   const campaign = pages.get('/BlackFriday');
   const nav = campaign.split('aria-label="Main navigation"')[1].split('</nav>')[0];
   assert.match(nav, /href="\/try-it\/"[^>]*>Try a Photo<\/a>\s*<a class="header-offer" href="\/BlackFriday" aria-current="page"/);
   assert.match(campaign, /<a class="header-offer mobile-offer" href="\/BlackFriday" aria-current="page"/);
-  assert.match(campaign, /<form[^>]*id="black-friday-form"[^>]*action="\/api\/leads"/);
+  assert.match(campaign, /<form[^>]*id="holiday-offer-form"[^>]*action="\/api\/leads"/);
   assert.match(campaign, /name="consent" required/);
-  assert.match(campaign, /Get the Black Friday Deal/);
+  assert.match(campaign, /Claim the Holiday Gift/);
   assert.match(campaign, /<dialog[^>]*id="lead-confirmation"[^>]*aria-labelledby="lead-confirmation-title"/);
-  assert.match(campaign, /Black Friday\s*<strong[^>]*>request received\./);
+  assert.match(campaign, /Holiday gift\s*<strong[^>]*>request received\./);
   assert.match(campaign, /Book My Offer Call/);
   assert.match(campaign, /data-comparison-pairs=/);
 });
