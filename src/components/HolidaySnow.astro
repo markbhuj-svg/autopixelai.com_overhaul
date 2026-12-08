@@ -1,11 +1,24 @@
 ---
-const flakes = [4, 11, 17, 23, 30, 37, 43, 51, 56, 64, 71, 78, 83, 89, 94, 98];
+const waves = [
+  { count: 22, duration: 6, spread: 82, brightness: 0.86 },
+  { count: 14, duration: 9, spread: 68, brightness: 0.78 },
+  { count: 9, duration: 12, spread: 54, brightness: 0.68 },
+  { count: 5, duration: 16, spread: 40, brightness: 0.52 },
+];
+const flakes = waves.flatMap(({ count, duration, spread, brightness }, wave) =>
+  Array.from({ length: count }, (_, index) => {
+    const horizontal = 3 + (index * 37 + wave * 13) % 94;
+    const vertical = (index * 17 + wave * 9) % spread;
+    const travel = 90 - vertical;
+    const drift = (index * 13 + wave * 3) % 45 - 22;
+    const size = 2 + (index + wave * 3) % 5;
+    return `--snow-x:${horizontal}%;--snow-y:${vertical}%;--snow-travel:${travel}%;--snow-drift:${drift}px;--snow-size:${size}px;--snow-time:${duration}s;--snow-brightness:${brightness}`;
+  }),
+);
 ---
 
 <div class="holiday-snow" data-holiday-snow aria-hidden="true">
-  {flakes.map((position, index) => (
-    <span style={`--snow-x:${position}%;--snow-delay:${(index % 5) * 0.16}s`}></span>
-  ))}
+  {flakes.map((style) => <span style={style}></span>)}
 </div>
 
 <script>
@@ -34,29 +47,29 @@ const flakes = [4, 11, 17, 23, 30, 37, 43, 51, 56, 64, 71, 78, 83, 89, 94, 98];
   span {
     position: absolute;
     inset: 0 auto 0 var(--snow-x);
-    inline-size: 3px;
+    inline-size: var(--snow-size);
     opacity: 0;
-    translate: 0 -15%;
   }
 
   span::before {
     content: '';
-    display: block;
+    position: absolute;
+    inset: var(--snow-y) 0 auto;
     inline-size: 100%;
     aspect-ratio: 1;
     border-radius: 50%;
     background: #fff6df;
-    box-shadow: 0 0 0.3rem #ffefd88c;
+    box-shadow: 0 0 0.32rem #ffefd88c;
   }
 
-  span:nth-child(3n) { inline-size: 5px; }
-
   @media (prefers-reduced-motion: no-preference) {
-    [data-fall] span { animation: holiday-fall 4s var(--snow-delay) linear both; }
+    [data-fall] span { animation: holiday-fall var(--snow-time) linear both; }
 
     @keyframes holiday-fall {
-      14%, 76% { opacity: 0.42; }
-      to { translate: 1.4rem 96%; opacity: 0; }
+      from { translate: 0 0; opacity: 0; }
+      5% { opacity: var(--snow-brightness); }
+      36% { opacity: calc(var(--snow-brightness) * 0.7); }
+      to { translate: var(--snow-drift) var(--snow-travel); opacity: 0; }
     }
   }
 </style>

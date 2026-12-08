@@ -55,14 +55,14 @@ const meetingUrl = 'https://calendar.google.com/calendar/u/0/appointments/schedu
             <a href="mailto:team@autopixelai.com">team@autopixelai.com</a>
           </address>
         </div>
-        <div class="offer-gifts" aria-hidden="true"></div>
+        <img class="offer-gifts" src="/media/holiday-gifts.webp" width="640" height="640" alt="" loading="lazy" decoding="async" />
       </div>
       <form id="holiday-offer-form" class="offer-form" method="post" action="/api/leads" aria-labelledby="offer-heading" novalidate>
         <HolidayLights compact />
         <p class="offer-progress" data-offer-progress>Step 1 of 3</p>
         <div class="offer-step" data-offer-step>
-          <label for="holiday-email" class="offer-question">What’s your email address?</label>
-          <p id="holiday-email-hint">We’ll use it to follow up on your Year End Holiday Gift.</p>
+          <label for="holiday-email" class="offer-question">Enter your email to claim 2 months free.</label>
+          <p id="holiday-email-hint">We’ll send you the next steps for your Year End Holiday Gift.</p>
           <input id="holiday-email" name="email" type="email" autocomplete="email" enterkeyhint="next" maxlength="160" aria-describedby="holiday-email-hint" required />
         </div>
         <div class="offer-step" data-offer-step hidden>
@@ -184,14 +184,16 @@ const meetingUrl = 'https://calendar.google.com/calendar/u/0/appointments/schedu
     font: 700 clamp(2rem, 1.25rem + 2.6vw, 3.7rem)/1 var(--display);
   }
   .campaign .product-lead { margin-block-start: 0.8rem; }
-  .campaign::before, .offer-section::before {
+  .campaign::before {
     content: '';
     position: absolute;
     z-index: -1;
-    inset: 4% 0 0 auto;
-    inline-size: clamp(8rem, 25vw, 24rem);
-    background: url('/media/holiday-tree.webp') right bottom / contain no-repeat;
-    opacity: 0.32;
+    inset: 0 46% 0 0;
+    background:
+      linear-gradient(90deg, #09151010, #101c16b3 70%),
+      url('/media/holiday-tree.webp') left bottom / auto 100% no-repeat;
+    mask-image: linear-gradient(90deg, #000 64%, transparent);
+    opacity: 0.62;
     pointer-events: none;
   }
   .holiday-integration {
@@ -208,12 +210,10 @@ const meetingUrl = 'https://calendar.google.com/calendar/u/0/appointments/schedu
   .offer-section .product-split { align-items: start; }
   .offer-intro { position: relative; }
   .offer-gifts {
-    inline-size: min(100%, 20rem);
-    block-size: clamp(6.5rem, 10vw, 9rem);
+    display: block;
+    inline-size: min(65%, 15rem);
+    block-size: auto;
     margin-block-start: 0.8rem;
-    background: url('/media/holiday-tree.webp') center bottom / 100% auto no-repeat;
-    mask-image: linear-gradient(transparent, #000 28%);
-    opacity: 0.82;
     pointer-events: none;
   }
   .offer-contact h3 { font-size: 1.2rem; }
@@ -257,13 +257,17 @@ const meetingUrl = 'https://calendar.google.com/calendar/u/0/appointments/schedu
   [data-lead-security]:not(:empty) { margin-block-start: 0.8rem; }
   button:disabled { opacity: 0.6; cursor: default; }
   @media (max-width: 51rem) {
-    .campaign::before, .offer-section::before { opacity: 0.23; }
+    .campaign::before {
+      inset-inline-end: 0;
+      background-size: auto, auto 58%;
+      background-position: left top, left top 3.5rem;
+      opacity: 0.42;
+    }
     .offer-gifts {
       position: absolute;
       inset: auto 0 0 auto;
-      inline-size: 36%;
-      block-size: 5.7rem;
-      opacity: 0.35;
+      inline-size: min(34%, 8rem);
+      opacity: 0.78;
     }
   }
 </style>
