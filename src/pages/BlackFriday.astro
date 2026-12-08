@@ -44,7 +44,7 @@ const meetingUrl = 'https://calendar.google.com/calendar/u/0/appointments/schedu
     <img class="offer-gifts" src="/media/holiday-gifts.webp" width="640" height="640" alt="" loading="lazy" decoding="async" />
     <HolidaySnow />
     <div class="wrap product-split">
-      <div class="offer-intro">
+      <div>
         <h2 id="offer-heading">Claim your Holiday Gift.</h2>
         <p class="product-lead">Send your details to record the date of your offer request. We’ll email you a link to book a meeting.</p>
         <div class="offer-contact">
@@ -209,14 +209,15 @@ const meetingUrl = 'https://calendar.google.com/calendar/u/0/appointments/schedu
     background: radial-gradient(ellipse at 80% 48%, #17251b, transparent 65%);
   }
   .offer-section .product-split { align-items: start; }
-  .offer-intro { padding-block-end: calc(var(--gift-stack-width) - 3rem); }
   .offer-gifts {
     position: absolute;
     z-index: -1;
-    inset-block-end: 0;
+    inset-block-start: 0;
     inset-inline-start: 0;
     inline-size: var(--gift-stack-width);
     block-size: auto;
+    opacity: 0.42;
+    filter: brightness(0.6);
     pointer-events: none;
   }
   .offer-contact h3 { font-size: 1.2rem; }
@@ -266,10 +267,6 @@ const meetingUrl = 'https://calendar.google.com/calendar/u/0/appointments/schedu
       background-position: left top, left top 3.5rem;
       opacity: 0.42;
     }
-    .offer-section {
-      --gift-stack-width: clamp(10rem, 49vw, 14rem);
-      padding-block-end: calc(var(--gift-stack-width) + 1rem);
-    }
-    .offer-intro { padding-block-end: 0; }
+    .offer-section { --gift-stack-width: clamp(10rem, 49vw, 14rem); }
   }
 </style>
