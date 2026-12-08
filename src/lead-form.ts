@@ -27,7 +27,8 @@ export function bindLeadForm(form: HTMLFormElement, options: {
   let reference: string | undefined;
 
   confirmation.addEventListener('close', () => {
-    (submit.disabled ? form.querySelector<HTMLElement>('input[required]') : submit)?.focus({ preventScroll: true });
+    const control = submit.disabled || submit.closest('[hidden]') ? form.querySelector<HTMLElement>('input[required]') : submit;
+    control?.focus({ preventScroll: true });
   });
   if (!('closedBy' in confirmation)) {
     let startedOutside = false;
@@ -53,7 +54,7 @@ export function bindLeadForm(form: HTMLFormElement, options: {
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     if (pending || !form.reportValidity()) return;
-    const fields = new FormData(form);
+    const fields = new FormData(form, event.submitter);
     if (localPreview) {
       options.preview(fields);
       return;

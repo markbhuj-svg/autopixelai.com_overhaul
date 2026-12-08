@@ -1,6 +1,7 @@
 ---
 import DialogCornerClose from './DialogCornerClose.astro';
 import HolidayLights from './HolidayLights.astro';
+import HolidaySnow from './HolidaySnow.astro';
 import SiteLogo from './SiteLogo.astro';
 import { campaignName, campaignUrl } from '../site';
 ---
@@ -9,6 +10,7 @@ import { campaignName, campaignUrl } from '../site';
   <div class="offer-layout">
     <img class="offer-image" src="/media/showrooms/copper-atelier.webp" width="1280" height="960" fetchpriority="low" decoding="async" alt="" />
     <div class="offer-copy">
+      <HolidaySnow />
       <HolidayLights compact />
       <SiteLogo />
       <h2 id="holiday-offer-title">{campaignName}</h2>
@@ -71,9 +73,21 @@ import { campaignName, campaignUrl } from '../site';
 
   .offer-copy {
     position: relative;
+    isolation: isolate;
     grid-area: 1 / 1;
     padding: clamp(2.1rem, 3.5vw, 3.75rem) clamp(1.25rem, 2.5vw, 2.5rem);
     align-content: center;
+  }
+
+  .offer-copy::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: 10% 0 0 auto;
+    inline-size: 62%;
+    background: url('/media/holiday-tree.webp') right bottom / contain no-repeat;
+    opacity: 0.36;
+    pointer-events: none;
   }
 
   .offer-copy :global(.site-logo) { inline-size: 7.25rem; }

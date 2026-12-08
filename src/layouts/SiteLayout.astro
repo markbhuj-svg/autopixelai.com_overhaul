@@ -61,6 +61,7 @@ const canonical = new URL(path, Astro.site);
       <slot />
     </main>
     <footer class="site-footer">
+      <img class="footer-holiday-decoration" src="/media/holiday-tree.webp" width="560" height="747" alt="" aria-hidden="true" loading="lazy" decoding="async" />
       <div class="wrap">
         <div class="footer-inner">
           <div>
@@ -95,8 +96,20 @@ const canonical = new URL(path, Astro.site);
 
 <style>
   .site-footer {
+    position: relative;
+    isolation: isolate;
     padding-block: clamp(3rem, 7vw, 6rem) max(1.5rem, env(safe-area-inset-bottom, 0px));
     background: linear-gradient(var(--background), #171311 65%);
+  }
+
+  .footer-holiday-decoration {
+    position: absolute;
+    z-index: -1;
+    inset: auto 0.8rem 0 auto;
+    inline-size: clamp(4rem, 10vw, 9rem);
+    block-size: auto;
+    opacity: 0.22;
+    pointer-events: none;
   }
 
   .footer-inner {

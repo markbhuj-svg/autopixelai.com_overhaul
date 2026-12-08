@@ -1,0 +1,62 @@
+---
+const flakes = [4, 11, 17, 23, 30, 37, 43, 51, 56, 64, 71, 78, 83, 89, 94, 98];
+---
+
+<div class="holiday-snow" data-holiday-snow aria-hidden="true">
+  {flakes.map((position, index) => (
+    <span style={`--snow-x:${position}%;--snow-delay:${(index % 5) * 0.16}s`}></span>
+  ))}
+</div>
+
+<script>
+  if ('IntersectionObserver' in window && matchMedia('(prefers-reduced-motion: no-preference)').matches) {
+    const observer = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) {
+          entry.target.setAttribute('data-fall', '');
+          observer.unobserve(entry.target);
+        }
+      }
+    }, { threshold: 0.1 });
+    document.querySelectorAll('[data-holiday-snow]').forEach((layer) => observer.observe(layer));
+  }
+</script>
+
+<style>
+  .holiday-snow {
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    overflow: clip;
+    pointer-events: none;
+  }
+
+  span {
+    position: absolute;
+    inset: 0 auto 0 var(--snow-x);
+    inline-size: 3px;
+    opacity: 0;
+    translate: 0 -15%;
+  }
+
+  span::before {
+    content: '';
+    display: block;
+    inline-size: 100%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: #fff6df;
+    box-shadow: 0 0 0.3rem #ffefd88c;
+  }
+
+  span:nth-child(3n) { inline-size: 5px; }
+
+  @media (prefers-reduced-motion: no-preference) {
+    [data-fall] span { animation: holiday-fall 4s var(--snow-delay) linear both; }
+
+    @keyframes holiday-fall {
+      14%, 76% { opacity: 0.42; }
+      to { translate: 1.4rem 96%; opacity: 0; }
+    }
+  }
+</style>

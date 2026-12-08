@@ -175,7 +175,11 @@ test('every launch route is built, linked, and included in the sitemap', async (
   assert.match(nav, /href="\/try-it\/"[^>]*>Try a Photo<\/a>\s*<a class="header-offer" href="\/BlackFriday" aria-current="page"/);
   assert.match(campaign, /<a class="header-offer mobile-offer" href="\/BlackFriday" aria-current="page"/);
   assert.match(campaign, /<form[^>]*id="holiday-offer-form"[^>]*action="\/api\/leads"/);
-  assert.match(campaign, /name="consent" required/);
+  const offerForm = campaign.match(/<form[^>]*id="holiday-offer-form"[^>]*>[\s\S]*?<\/form>/)?.[0] ?? '';
+  const requiredFields = [...offerForm.matchAll(/<input[^>]*name="([^"]+)"[^>]*\brequired\b/g)].map((match) => match[1]);
+  assert.deepEqual(requiredFields, ['email', 'name', 'company']);
+  assert.equal([...offerForm.matchAll(/pattern="\.\*\\S\.\*"/g)].length, 2);
+  assert.match(offerForm, /<button[^>]*type="submit"[^>]*name="consent"[^>]*aria-describedby="holiday-consent"/);
   assert.match(campaign, /Claim the Holiday Gift/);
   assert.match(campaign, /<dialog[^>]*id="lead-confirmation"[^>]*aria-labelledby="lead-confirmation-title"/);
   assert.match(campaign, /Holiday gift\s*<strong[^>]*>request received\./);
