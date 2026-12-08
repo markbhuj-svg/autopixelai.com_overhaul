@@ -9,9 +9,10 @@ interface Props {
   description: string;
   path: string;
   noindex?: boolean;
+  holidayDecorations?: boolean;
 }
 
-const { title, description, path, noindex = false } = Astro.props;
+const { title, description, path, noindex = false, holidayDecorations = true } = Astro.props;
 const canonical = new URL(path, Astro.site);
 ---
 <!doctype html>
@@ -56,12 +57,12 @@ const canonical = new URL(path, Astro.site);
   </head>
   <body>
     <a class="skip-link button" href="#main">Skip to content</a>
-    <SiteHeader currentPath={path} />
+    <SiteHeader currentPath={path} holidayDecorations={holidayDecorations} />
     <main id="main">
       <slot />
     </main>
     <footer class="site-footer">
-      <img class="footer-holiday-decoration" src="/media/holiday-tree.webp" width="560" height="747" alt="" aria-hidden="true" loading="lazy" decoding="async" />
+      {holidayDecorations && <img class="footer-holiday-decoration" src="/media/holiday-tree.webp" width="560" height="747" alt="" aria-hidden="true" loading="lazy" decoding="async" />}
       <div class="wrap">
         <div class="footer-inner">
           <div>

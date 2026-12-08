@@ -3,12 +3,12 @@ import SiteLogo from './SiteLogo.astro';
 import HolidayLights from './HolidayLights.astro';
 import { bookingUrl, campaignLabel, campaignUrl, signInUrl, siteLinks } from '../site';
 
-const { currentPath } = Astro.props;
+const { currentPath, holidayDecorations = true } = Astro.props;
 const navLinks = [...siteLinks, { href: campaignUrl, label: campaignLabel }];
 ---
 <div class="site-header-slot">
   <header class="site-header">
-    <div class="header-lights"><HolidayLights /></div>
+    {holidayDecorations && <div class="header-lights"><HolidayLights /></div>}
     <div class="site-header-inner wrap">
       <SiteLogo />
       <nav class="desktop-nav" aria-label="Main navigation">

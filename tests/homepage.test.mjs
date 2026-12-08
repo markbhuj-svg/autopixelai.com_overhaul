@@ -179,7 +179,7 @@ test('every launch route is built, linked, and included in the sitemap', async (
   const requiredFields = [...offerForm.matchAll(/<input[^>]*name="([^"]+)"[^>]*\brequired\b/g)].map((match) => match[1]);
   assert.deepEqual(requiredFields, ['email', 'name', 'company']);
   assert.equal([...offerForm.matchAll(/pattern="\.\*\\S\.\*"/g)].length, 2);
-  assert.match(offerForm, /<button[^>]*type="submit"[^>]*name="consent"[^>]*aria-describedby="holiday-consent"/);
+  assert.match(offerForm, /<button[^>]*type="submit"[^>]*name="consent"[^>]*aria-describedby="holiday-offer-consent"/);
   assert.match(campaign, /Claim the Holiday Gift/);
   assert.match(campaign, /<dialog[^>]*id="lead-confirmation"[^>]*aria-labelledby="lead-confirmation-title"/);
   assert.match(campaign, /Holiday gift\s*<strong[^>]*>request received\./);
@@ -203,6 +203,14 @@ test('both vehicle uploaders and the demo enquiry have on-page controls', async 
   }
   assert.match(demo, /<form[^>]*id="demo-form"/);
   assert.match(demo, /id="demo-email"[^>]*type="email"[^>]*required/);
+  const demoForm = demo.match(/<form[^>]*id="demo-form"[^>]*>[\s\S]*?<\/form>/)?.[0] ?? '';
+  assert.equal([...demoForm.matchAll(/\bdata-lead-step(?:\s|>)/g)].length, 3);
+  assert.deepEqual(
+    [...demoForm.matchAll(/<input[^>]*name="([^"]+)"[^>]*\brequired\b/g)].map((match) => match[1]),
+    ['email', 'name', 'company'],
+  );
+  assert.match(demoForm, /name="consent" value="yes"/);
+  assert.doesNotMatch(demo, /holiday-lights|holiday-tree\.webp|data-holiday-snow/);
   assert.match(demo, /Request My Inventory Demo/);
   assert.match(demo, /<dialog[^>]*id="lead-confirmation"[^>]*aria-labelledby="lead-confirmation-title"/);
   assert.match(demo, /Inventory demo\s*<strong[^>]*>requested\./);

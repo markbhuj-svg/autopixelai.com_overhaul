@@ -2,7 +2,7 @@
 import SiteLayout from '../layouts/SiteLayout.astro';
 import LeadConfirmation from '../components/LeadConfirmation.astro';
 import PhotoComparison from '../components/PhotoComparison.astro';
-import { companyTypes } from '../lead-options.mjs';
+import LeadQuestionnaire from '../components/LeadQuestionnaire.astro';
 import { bookingUrl } from '../site';
 import '../styles/product.css';
 
@@ -18,6 +18,7 @@ const topics = [
   title="Book a Vehicle Photography Demo"
   description="Request a tailored AutoPixelAI demo to discuss guided capture, showroom styles, and publishing."
   path={bookingUrl}
+  holidayDecorations={false}
 >
   <section class="product-hero">
     <div class="wrap demo-layout">
@@ -25,56 +26,20 @@ const topics = [
         <h1>See it on your inventory.</h1>
         <p class="product-lead">Bring a vehicle photo and show us how you publish today. We’ll walk through the photo, a showroom style, and the steps to deliver the finished images.</p>
       </div>
-      <form class="demo-request" id="demo-form" method="post" action="/api/leads" aria-labelledby="demo-form-title">
-        <h2 id="demo-form-title">Request a demo.</h2>
-        <p class="form-note" data-lead-note hidden>Preview mode · Your details stay on this page.</p>
-        <div class="demo-fields">
-          <div>
-            <label for="demo-name">Full name <span>(required)</span></label>
-            <input id="demo-name" name="name" type="text" autocomplete="name" maxlength="80" required />
-          </div>
-          <div>
-            <label for="demo-email">Work email <span>(required)</span></label>
-            <input id="demo-email" name="email" type="email" autocomplete="email" maxlength="160" required />
-          </div>
-          <div>
-            <label for="demo-company">Dealership or company <span>(required)</span></label>
-            <input id="demo-company" name="company" type="text" autocomplete="organization" maxlength="150" required />
-          </div>
-          <div>
-            <label for="demo-phone">Phone <span>(optional)</span></label>
-            <input id="demo-phone" name="phone" type="tel" autocomplete="tel" maxlength="40" />
-          </div>
-          <div class="wide-field">
-            <label for="demo-company-type">Company type</label>
-            <select id="demo-company-type" name="companyType">
-              <option value="">Select a company type</option>
-              {companyTypes.map((type) => <option>{type}</option>)}
-            </select>
-          </div>
-          <div class="wide-field">
-            <label for="demo-topic">Demo topic</label>
-            <select id="demo-topic" name="topic" aria-describedby="topic-detail">
-              {topics.map((topic) => <option value={topic.id} data-detail={topic.detail}>{topic.label}</option>)}
-            </select>
-            <p id="topic-detail">{topics[0].detail}</p>
-          </div>
-          <div class="wide-field">
-            <label for="demo-notes">Anything else we should know? <span>(optional)</span></label>
-            <textarea id="demo-notes" name="message" rows="3" maxlength="1000"></textarea>
-          </div>
-        </div>
-        <label class="demo-consent"><input type="checkbox" name="consent" required /> I agree to be contacted about this enquiry.</label>
-        <div hidden><label>Leave this field empty <input name="contactWebsite" tabindex="-1" autocomplete="off" /></label></div>
-        <div data-lead-security></div>
-        <button class="button" type="submit" disabled>Request My Inventory Demo <span class="arrow" aria-hidden="true"></span></button>
-        <p class="form-note" role="status" data-lead-status></p>
-        <noscript><p>Enable JavaScript to submit or preview this enquiry.</p></noscript>
-        <div id="enquiry-preview" class="enquiry-preview" hidden>
-          <h3 tabindex="-1">Enquiry preview</h3>
-          <dl></dl>
-        </div>
-      </form>
+      <LeadQuestionnaire
+        id="demo-form"
+        labelledBy="demo-form-title"
+        requestType="general"
+        emailQuestion="Where should we send your demo details?"
+        emailHint="Enter your work email and we’ll follow up to find a time."
+        submitLabel="Request My Inventory Demo"
+        consent="By requesting a demo, you agree that AutoPixelAI can contact you about this request."
+      >
+        <Fragment slot="context">
+          <h2 id="demo-form-title" class="demo-form-title">Request a demo.</h2>
+          <p class="demo-topic" data-demo-topic data-topics={JSON.stringify(topics)} hidden></p>
+        </Fragment>
+      </LeadQuestionnaire>
     </div>
   </section>
   <LeadConfirmation />
@@ -96,53 +61,16 @@ const topics = [
 </SiteLayout>
 
 <script>
-  import { bindLeadForm } from '../lead-form';
-
   const form = document.querySelector<HTMLFormElement>('#demo-form')!;
-  const select = document.querySelector<HTMLSelectElement>('#demo-topic')!;
-  const description = document.querySelector('#topic-detail')!;
-  const preview = document.querySelector<HTMLElement>('#enquiry-preview')!;
-  const url = new URL(window.location.href);
-  const requested = url.searchParams.get('request');
-  if (requested && [...select.options].some((option) => option.value === requested)) select.value = requested;
-
-  function updateTopic() {
-    description.textContent = select.selectedOptions[0].dataset.detail ?? '';
+  const context = form.querySelector<HTMLElement>('[data-demo-topic]')!;
+  const requested = new URLSearchParams(location.search).get('request');
+  const topics: { id: string; label: string; detail: string }[] = JSON.parse(context.dataset.topics!);
+  const topic = topics.find(({ id }) => id === requested && id !== 'general');
+  if (topic) {
+    form.dataset.leadRequest = topic.id;
+    context.textContent = topic.label + '. ' + topic.detail;
+    context.hidden = false;
   }
-  updateTopic();
-
-  select.addEventListener('change', () => {
-    if (select.value === 'general') url.searchParams.delete('request');
-    else url.searchParams.set('request', select.value);
-    history.replaceState(null, '', url);
-    updateTopic();
-  });
-
-  form.addEventListener('input', () => { preview.hidden = true; });
-  form.addEventListener('reset', () => queueMicrotask(updateTopic));
-  bindLeadForm(form, { requestType: () => select.value, preview: (data) => {
-    const rows = [
-      ['Name', data.get('name')],
-      ['Work email', data.get('email')],
-      ['Company', data.get('company')],
-      ['Phone', data.get('phone')],
-      ['Topic', select.selectedOptions[0].textContent],
-      ['Notes', data.get('message')],
-    ];
-    const list = preview.querySelector('dl')!;
-    list.replaceChildren();
-    for (const [label, rawValue] of rows) {
-      const value = typeof rawValue === 'string' ? rawValue.trim() : '';
-      if (!value) continue;
-      const term = document.createElement('dt');
-      const detail = document.createElement('dd');
-      term.textContent = label;
-      detail.textContent = value;
-      list.append(term, detail);
-    }
-    preview.hidden = false;
-    preview.querySelector('h3')?.focus();
-  } });
 </script>
 
 <style>
@@ -168,49 +96,14 @@ const topics = [
     gap: 0.4rem;
   }
 
-  .agenda li span, .demo-request p { color: var(--muted); }
+  .agenda li span { color: var(--muted); }
 
-  .demo-request {
-    margin-block-start: 0.4rem;
-    padding: clamp(1.3rem, 4vw, 3.2rem);
-    border: 1px solid var(--rule);
-    background: var(--panel);
+  .demo-form-title {
+    margin-block-end: 0.9rem;
+    font: 650 0.95rem/1.4 var(--body);
   }
 
-  .demo-request h2 { font: 700 clamp(2.5rem, 1.4rem + 2.5vw, 4.2rem)/1 var(--display); }
-  .demo-fields {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 1rem 0.85rem;
-    margin-block: 1.3rem;
-  }
-  .wide-field { grid-column: 1 / -1; }
-  label { display: block; font-weight: 650; font-size: 0.88rem; margin-block-end: 0.4rem; }
-  label span { color: var(--muted); font-weight: 400; }
-  input:not([type="checkbox"]), select, textarea {
-    font: inherit;
-    color: var(--text);
-    border: 1px solid #857365;
-    background: var(--background);
-    padding: 0.65rem 0.75rem;
-    min-block-size: 3rem;
-    inline-size: 100%;
-  }
-  textarea { resize: vertical; }
-  input:user-invalid { border-color: #fa9a88; }
-  #topic-detail { margin-block-start: 0.45rem; font-size: 0.84rem; }
-  .form-note { margin-block-start: 0.75rem; font-size: 0.85rem; }
-  .form-note:empty { display: none; }
-  .demo-consent { display: flex; align-items: start; gap: 0.55rem; margin-block: 1rem; }
-  .demo-consent input { margin-block-start: 0.25rem; accent-color: var(--accent); }
-  [data-lead-security]:not(:empty) { margin-block-end: 0.7rem; }
-  button { min-block-size: 3rem; }
-  button:disabled { opacity: 0.55; cursor: default; }
-  .enquiry-preview { margin-block-start: 1.25rem; padding-block-start: 1rem; border-block-start: 1px solid var(--rule); }
-  .enquiry-preview h3 { font-size: 1.15rem; }
-  .enquiry-preview dl { margin: 0.7rem 0 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0.4rem 1rem; }
-  .enquiry-preview dt { font-weight: 650; }
-  .enquiry-preview dd { margin: 0; overflow-wrap: anywhere; color: var(--muted); white-space: pre-wrap; }
+  .demo-topic { margin-block-end: 0.9rem; color: var(--muted); font-size: 0.875rem; }
 
   .prep { grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr); }
 
@@ -220,6 +113,5 @@ const topics = [
 
   @media (max-width: 31rem) {
     .agenda li { grid-template-columns: minmax(0, 1fr); }
-    .demo-fields { grid-template-columns: minmax(0, 1fr); }
   }
 </style>

@@ -3,6 +3,7 @@ import SiteLayout from '../layouts/SiteLayout.astro';
 import HolidayLights from '../components/HolidayLights.astro';
 import HolidaySnow from '../components/HolidaySnow.astro';
 import LeadConfirmation from '../components/LeadConfirmation.astro';
+import LeadQuestionnaire from '../components/LeadQuestionnaire.astro';
 import PhotoComparison from '../components/PhotoComparison.astro';
 import { campaignName, campaignUrl } from '../site';
 import '../styles/product.css';
@@ -57,109 +58,21 @@ const meetingUrl = 'https://calendar.google.com/calendar/u/0/appointments/schedu
           </address>
         </div>
       </div>
-      <form id="holiday-offer-form" class="offer-form" method="post" action="/api/leads" aria-labelledby="offer-heading" novalidate>
-        <HolidayLights compact />
-        <p class="offer-progress" data-offer-progress>Step 1 of 3</p>
-        <div class="offer-step" data-offer-step>
-          <label for="holiday-email" class="offer-question">Enter your email to claim 2 months free.</label>
-          <p id="holiday-email-hint">We’ll send you the next steps for your Year End Holiday Gift.</p>
-          <input id="holiday-email" name="email" type="email" autocomplete="email" enterkeyhint="next" maxlength="160" aria-describedby="holiday-email-hint" required />
-        </div>
-        <div class="offer-step" data-offer-step hidden>
-          <label for="holiday-name" class="offer-question">What’s your name?</label>
-          <p id="holiday-name-hint">Enter your first name or full name.</p>
-          <input id="holiday-name" name="name" autocomplete="name" enterkeyhint="next" maxlength="80" pattern={String.raw`.*\S.*`} aria-describedby="holiday-name-hint" required />
-        </div>
-        <div class="offer-step" data-offer-step hidden>
-          <label for="holiday-company" class="offer-question">Which dealership or company are you with?</label>
-          <input id="holiday-company" name="company" autocomplete="organization" enterkeyhint="send" maxlength="160" pattern={String.raw`.*\S.*`} required />
-          <p id="holiday-consent">By claiming the gift, you agree that AutoPixelAI can contact you about this request.</p>
-          <div data-lead-security></div>
-        </div>
-        <div hidden>
-          <label>Leave this field empty
-            <input name="contactWebsite" tabindex="-1" autocomplete="off" />
-          </label>
-        </div>
-        <div class="offer-actions">
-          <button class="button button-outline" type="button" data-offer-back hidden>Back</button>
-          <button class="button" type="button" data-offer-next disabled>Continue <span class="arrow" aria-hidden="true"></span></button>
-          <button class="button" type="submit" name="consent" value="yes" aria-describedby="holiday-consent" disabled hidden>Claim the Holiday Gift</button>
-        </div>
-        <p class="offer-form-note" data-lead-note hidden>This is a local preview. Your details stay in this browser.</p>
-        <p class="offer-form-status" role="status" data-lead-status></p>
-        <noscript><p>Enable JavaScript to submit this enquiry, or email team@autopixelai.com.</p></noscript>
-      </form>
+      <LeadQuestionnaire
+        id="holiday-offer-form"
+        labelledBy="offer-heading"
+        requestType="holiday-gift"
+        emailQuestion="Enter your email to claim 2 months free."
+        emailHint="We’ll send you the next steps for your Year End Holiday Gift."
+        submitLabel="Claim the Holiday Gift"
+        consent="By claiming the gift, you agree that AutoPixelAI can contact you about this request."
+      >
+        <HolidayLights slot="decoration" compact />
+      </LeadQuestionnaire>
     </div>
   </section>
   <LeadConfirmation meetingUrl={meetingUrl} />
 </SiteLayout>
-
-<script>
-  import { bindLeadForm } from '../lead-form';
-
-  const form = document.querySelector<HTMLFormElement>('#holiday-offer-form')!;
-  const progress = form.querySelector<HTMLElement>('[data-offer-progress]')!;
-  const steps = [...form.querySelectorAll<HTMLElement>('[data-offer-step]')];
-  const inputs = steps.map((panel) => panel.querySelector('input')!);
-  const back = form.querySelector<HTMLButtonElement>('[data-offer-back]')!;
-  const next = form.querySelector<HTMLButtonElement>('[data-offer-next]')!;
-  const submit = form.querySelector<HTMLButtonElement>('[type="submit"]')!;
-  let current = 0;
-  let bound = false;
-
-  function showStep(index: number, focus = true) {
-    current = index;
-    const final = index === steps.length - 1;
-    steps.forEach((panel, position) => { panel.hidden = position !== index; });
-    progress.textContent = `Step ${index + 1} of ${steps.length}`;
-    back.hidden = index === 0;
-    next.hidden = final;
-    submit.hidden = !final;
-    if (focus) inputs[index].focus();
-    if (final && !bound) {
-      bound = true;
-      bindLeadForm(form, {
-        requestType: 'holiday-gift',
-        preview: () => {
-          form.querySelector('[data-lead-status]')!.textContent = 'Preview complete. Your details were not sent.';
-        },
-      });
-    }
-  }
-
-  function advance() {
-    if (inputs[current].reportValidity()) showStep(current + 1);
-  }
-
-  next.disabled = false;
-  next.addEventListener('click', advance);
-  back.addEventListener('click', () => {
-    if (!inputs[current].disabled) showStep(current - 1);
-  });
-  form.addEventListener('keydown', (event) => {
-    if (event.key === 'Enter' && !event.isComposing && event.target === inputs[current] && !next.hidden) {
-      event.preventDefault();
-      advance();
-    }
-  });
-  form.addEventListener('submit', (event) => {
-    if (!next.hidden) {
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      advance();
-      return;
-    }
-    const invalid = inputs.findIndex((input) => !input.validity.valid);
-    if (invalid !== -1) {
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      showStep(invalid);
-      inputs[invalid].reportValidity();
-    }
-  });
-  form.addEventListener('reset', () => showStep(0, false));
-</script>
 
 <style>
   .campaign, .holiday-integration, .offer-section { --accent: #f3d28f; }
@@ -203,6 +116,11 @@ const meetingUrl = 'https://calendar.google.com/calendar/u/0/appointments/schedu
   .holiday-integration .text-link { color: var(--accent); }
   .offer-section {
     --gift-stack-width: clamp(18rem, 28vw, 30rem);
+    --lead-card-alignment: stretch;
+    --lead-card-border: #766649;
+    --lead-card-background: radial-gradient(ellipse at top left, #23382b, transparent 80%), #101a14;
+    --lead-input-border: #797765;
+    --lead-input-background: #0d1510;
     container-type: inline-size;
     position: relative;
     isolation: isolate;
@@ -233,42 +151,6 @@ const meetingUrl = 'https://calendar.google.com/calendar/u/0/appointments/schedu
   .offer-contact address { display: grid; justify-items: start; font-style: normal; }
   .offer-contact a:hover { color: var(--accent); }
 
-  .offer-form {
-    position: relative;
-    align-self: stretch;
-    padding: clamp(1.75rem, 4vw, 3rem) clamp(1.1rem, 4vw, 3rem);
-    border: 1px solid #766649;
-    border-radius: 1rem;
-    background: radial-gradient(ellipse at top left, #23382b, transparent 80%), #101a14;
-  }
-  .offer-form [hidden] { display: none; }
-  .offer-form p:not(:empty) { margin-block-start: 0.65rem; color: var(--muted); }
-  .offer-form .offer-progress:not(:empty) {
-    margin: 0 0 0.85rem;
-    color: var(--accent);
-    font-size: 0.82rem;
-    font-weight: 650;
-  }
-  .offer-question {
-    display: block;
-    font: 700 clamp(2.2rem, 1.5rem + 2vw, 3.4rem)/1 var(--display);
-    text-wrap: balance;
-  }
-  .offer-step input {
-    inline-size: 100%;
-    min-block-size: 3.25rem;
-    margin-block-start: 1rem;
-    padding: 0.65rem 0.8rem;
-    border: 1px solid #797765;
-    border-radius: 0.35rem;
-    font: inherit;
-    color: var(--text);
-    background: #0d1510;
-  }
-  .offer-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-block-start: 1.3rem; }
-  .offer-form-note, #holiday-consent { font-size: 0.875rem; }
-  [data-lead-security]:not(:empty) { margin-block-start: 0.8rem; }
-  button:disabled { opacity: 0.6; cursor: default; }
   @media (max-width: 51rem) {
     .campaign::before {
       inset-inline-end: 0;

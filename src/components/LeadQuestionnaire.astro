@@ -1,0 +1,152 @@
+---
+interface Props {
+  id: string;
+  labelledBy: string;
+  requestType: string;
+  emailQuestion: string;
+  emailHint: string;
+  submitLabel: string;
+  consent: string;
+}
+
+const { id, labelledBy, requestType, emailQuestion, emailHint, submitLabel, consent } = Astro.props;
+const prefix = id.replace(/-form$/, '');
+---
+
+<form id={id} class="lead-questionnaire" method="post" action="/api/leads" aria-labelledby={labelledBy} novalidate data-lead-questionnaire data-lead-request={requestType}>
+  <slot name="decoration" />
+  <slot name="context" />
+  <p class="lead-progress" data-lead-progress aria-live="polite">Step 1 of 3</p>
+  <div data-lead-step>
+    <label for={`${prefix}-email`} class="lead-question">{emailQuestion}</label>
+    <p id={`${prefix}-email-hint`}>{emailHint}</p>
+    <input id={`${prefix}-email`} name="email" type="email" autocomplete="email" enterkeyhint="next" maxlength="160" aria-describedby={`${prefix}-email-hint`} required />
+  </div>
+  <div data-lead-step hidden>
+    <label for={`${prefix}-name`} class="lead-question">What’s your name?</label>
+    <p id={`${prefix}-name-hint`}>Enter your first name or full name.</p>
+    <input id={`${prefix}-name`} name="name" autocomplete="name" enterkeyhint="next" maxlength="80" pattern={String.raw`.*\S.*`} aria-describedby={`${prefix}-name-hint`} required />
+  </div>
+  <div data-lead-step hidden>
+    <label for={`${prefix}-company`} class="lead-question">Which dealership or company are you with?</label>
+    <input id={`${prefix}-company`} name="company" autocomplete="organization" enterkeyhint="send" maxlength="160" pattern={String.raw`.*\S.*`} required />
+    <p id={`${prefix}-consent`} class="lead-note">{consent}</p>
+    <div data-lead-security></div>
+  </div>
+  <div hidden><label>Leave this field empty <input name="contactWebsite" tabindex="-1" autocomplete="off" /></label></div>
+  <div class="lead-actions">
+    <button class="button button-outline" type="button" data-lead-back hidden>Back</button>
+    <button class="button" type="button" data-lead-next disabled>Continue <span class="arrow" aria-hidden="true"></span></button>
+    <button class="button" type="submit" name="consent" value="yes" aria-describedby={`${prefix}-consent`} disabled hidden>{submitLabel}</button>
+  </div>
+  <p class="lead-note" data-lead-note hidden>This is a local preview. Your details stay in this browser.</p>
+  <p class="lead-note" role="status" data-lead-status></p>
+  <noscript><p>Enable JavaScript to submit this enquiry, or email team@autopixelai.com.</p></noscript>
+</form>
+
+<script>
+  import { bindLeadForm } from '../lead-form';
+
+  for (const form of document.querySelectorAll<HTMLFormElement>('[data-lead-questionnaire]')) {
+    const progress = form.querySelector<HTMLElement>('[data-lead-progress]')!;
+    const steps = [...form.querySelectorAll<HTMLElement>('[data-lead-step]')];
+    const inputs = steps.map((panel) => panel.querySelector('input')!);
+    const back = form.querySelector<HTMLButtonElement>('[data-lead-back]')!;
+    const next = form.querySelector<HTMLButtonElement>('[data-lead-next]')!;
+    const submit = form.querySelector<HTMLButtonElement>('[type="submit"]')!;
+    let current = 0;
+    let bound = false;
+
+    function showStep(index: number, focus = true) {
+      current = index;
+      const final = index === steps.length - 1;
+      steps.forEach((panel, position) => { panel.hidden = position !== index; });
+      progress.textContent = `Step ${index + 1} of ${steps.length}`;
+      back.hidden = index === 0;
+      next.hidden = final;
+      submit.hidden = !final;
+      if (focus) inputs[index].focus();
+      if (final && !bound) {
+        bound = true;
+        bindLeadForm(form, {
+          requestType: () => form.dataset.leadRequest ?? 'general',
+          preview: () => {
+            form.querySelector('[data-lead-status]')!.textContent = 'Preview complete. Your details were not sent.';
+          },
+        });
+      }
+    }
+
+    function advance() {
+      if (inputs[current].reportValidity()) showStep(current + 1);
+    }
+
+    next.disabled = false;
+    next.addEventListener('click', advance);
+    back.addEventListener('click', () => {
+      if (!inputs[current].disabled) showStep(current - 1);
+    });
+    form.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' && !event.isComposing && event.target === inputs[current] && !next.hidden) {
+        event.preventDefault();
+        advance();
+      }
+    });
+    form.addEventListener('submit', (event) => {
+      if (!next.hidden) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        advance();
+        return;
+      }
+      const invalid = inputs.findIndex((input) => !input.validity.valid);
+      if (invalid !== -1) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        showStep(invalid);
+        inputs[invalid].reportValidity();
+      }
+    });
+    form.addEventListener('reset', () => showStep(0, false));
+  }
+</script>
+
+<style>
+  .lead-questionnaire {
+    position: relative;
+    align-self: var(--lead-card-alignment, start);
+    padding: clamp(1.75rem, 4vw, 3rem) clamp(1.1rem, 4vw, 3rem);
+    border: 1px solid var(--lead-card-border, var(--rule));
+    border-radius: 1rem;
+    background: var(--lead-card-background, var(--panel));
+  }
+  .lead-questionnaire [hidden] { display: none; }
+  .lead-questionnaire p:not(:empty) { margin-block-start: 0.65rem; color: var(--muted); }
+  .lead-questionnaire .lead-progress:not(:empty) {
+    margin: 0 0 0.85rem;
+    color: var(--accent);
+    font-size: 0.82rem;
+    font-weight: 650;
+  }
+  .lead-question {
+    display: block;
+    font: 700 clamp(2.2rem, 1.5rem + 2vw, 3.4rem)/1 var(--display);
+    text-wrap: balance;
+  }
+  [data-lead-step] input {
+    inline-size: 100%;
+    min-block-size: 3.25rem;
+    margin-block-start: 1rem;
+    padding: 0.65rem 0.8rem;
+    border: 1px solid var(--lead-input-border, #857365);
+    border-radius: 0.35rem;
+    font: inherit;
+    color: var(--text);
+    background: var(--lead-input-background, var(--background));
+  }
+  input:user-invalid { border-color: #fa9a88; }
+  .lead-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-block-start: 1.3rem; }
+  .lead-note { font-size: 0.875rem; }
+  [data-lead-security]:not(:empty) { margin-block-start: 0.8rem; }
+  button:disabled { opacity: 0.6; cursor: default; }
+</style>
