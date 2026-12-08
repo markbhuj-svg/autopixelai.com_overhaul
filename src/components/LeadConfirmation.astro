@@ -1,4 +1,5 @@
 ---
+import DialogCornerClose from './DialogCornerClose.astro';
 import { tryPhotoUrl } from '../site';
 
 type Props = { meetingUrl?: string };
@@ -17,59 +18,39 @@ const copy = meetingUrl ? {
   href: tryPhotoUrl,
 };
 ---
-<dialog id="lead-confirmation" class="lead-confirmation" closedby="any" aria-labelledby="lead-confirmation-title" aria-describedby="lead-confirmation-detail">
-  <form class="confirmation-dismiss" method="dialog">
-    <button type="submit" aria-label="Close confirmation" autofocus></button>
-  </form>
-  <div class="confirmation-check" aria-hidden="true"></div>
-  <h2 id="lead-confirmation-title">{copy.title} <strong>{copy.outcome}</strong></h2>
-  <p id="lead-confirmation-detail">{copy.description}</p>
-  <p class="confirmation-reference">Reference <span data-lead-reference></span></p>
-  <a class="button" href={copy.href}>{copy.action} <span class="arrow" aria-hidden="true"></span></a>
-  <div class="confirmation-contact">
-    <p>Questions before we connect?</p>
-    <address>
-      <a class="text-link" href="mailto:team@autopixelai.com">team@autopixelai.com</a>
-      <a class="text-link" href="tel:+14372373275">+1 (437) 237-3275</a>
-    </address>
+<dialog id="lead-confirmation" class="lead-confirmation dialog-corner-shell" closedby="any" aria-labelledby="lead-confirmation-title" aria-describedby="lead-confirmation-detail">
+  <div class="confirmation-panel">
+    <div class="confirmation-check" aria-hidden="true"></div>
+    <h2 id="lead-confirmation-title">{copy.title} <strong>{copy.outcome}</strong></h2>
+    <p id="lead-confirmation-detail">{copy.description}</p>
+    <p class="confirmation-reference">Reference <span data-lead-reference></span></p>
+    <a class="button" href={copy.href}>{copy.action} <span class="arrow" aria-hidden="true"></span></a>
+    <div class="confirmation-contact">
+      <p>Questions before we connect?</p>
+      <address>
+        <a class="text-link" href="mailto:team@autopixelai.com">team@autopixelai.com</a>
+        <a class="text-link" href="tel:+14372373275">+1 (437) 237-3275</a>
+      </address>
+    </div>
   </div>
+  <DialogCornerClose label="Close confirmation" />
 </dialog>
 
 <style>
   .lead-confirmation {
-    inline-size: min(37rem, calc(100% - 2rem));
-    max-block-size: calc(100dvh - 2rem);
+    inline-size: min(calc(37rem + 2 * var(--close-space)), calc(100% - 1rem));
+  }
+  .confirmation-panel {
+    max-block-size: var(--dialog-panel-height);
     padding: clamp(1.35rem, 4vw, 2.75rem);
     overflow: auto;
     overscroll-behavior: contain;
     border: 1px solid #654d3e;
     border-radius: 0.95rem;
     background: radial-gradient(ellipse at top left, #382218, transparent 80%), #181210;
-    color: var(--text);
   }
 
-  .lead-confirmation::backdrop { background: #030201dc; overflow: hidden; overscroll-behavior: contain; }
-  .confirmation-dismiss { position: absolute; inset-block-start: 1rem; inset-inline-end: 1rem; }
-  .confirmation-dismiss button {
-    position: relative;
-    inline-size: 2.75rem;
-    block-size: 2.75rem;
-    border: 1px solid #654d3e;
-    border-radius: 50%;
-    background: transparent;
-    color: var(--text);
-  }
-  .confirmation-dismiss button:hover { color: var(--accent); border-color: var(--accent); }
-  .confirmation-dismiss button::before, .confirmation-dismiss button::after {
-    content: '';
-    position: absolute;
-    inset: 50% auto auto 50%;
-    inline-size: 0.9rem;
-    block-size: 1px;
-    background: currentColor;
-    transform: translate(-50%, -50%) rotate(45deg);
-  }
-  .confirmation-dismiss button::after { transform: translate(-50%, -50%) rotate(-45deg); }
+  .lead-confirmation::backdrop { background: #030201dc; }
 
   .confirmation-check {
     display: grid;

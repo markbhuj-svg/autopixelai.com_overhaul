@@ -69,7 +69,7 @@ app.use((error, _req, res, next) => {
   });
 });
 
-const server = app.listen(Number(process.env.PORT ?? 4173), '0.0.0.0', () => {
+const server = app.listen(Number(process.env.PORT ?? 4173), process.env.HOST || '0.0.0.0', () => {
   console.log(`AutoPixelAI listening on port ${server.address().port}`);
 });
 process.on('SIGTERM', () => {

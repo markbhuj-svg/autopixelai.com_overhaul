@@ -78,7 +78,7 @@ const showroomAlt: Record<string, string> = publicShowroomImages;
     </div>
   </section>
 
-  <dialog id="showroom-preview" aria-labelledby="preview-title" closedby="any">
+  <dialog id="showroom-preview" class="dialog-corner-shell" aria-labelledby="preview-title" closedby="any">
     <div class="preview-panel">
       <img src={themes[0].thumbnail} width={themes[0].thumbnailWidth} height={themes[0].thumbnailHeight} loading="lazy" alt={showroomAlt[themes[0].image]} />
       <div class="preview-caption">
@@ -241,22 +241,11 @@ const showroomAlt: Record<string, string> = publicShowroomImages;
   .gallery-caption h3 { font-size: 1rem; font-weight: 650; }
 
   dialog {
-    --close-size: 2.75rem;
-    --close-inset: 0.375rem;
-    --close-space: calc(var(--close-size) / 2 + var(--close-inset));
-    --max-image-height: calc(100dvh - 1rem - 2 * var(--close-space));
-    inline-size: min(62rem, calc(100% - 1rem), calc(var(--max-image-height) * 4 / 3 + 2 * var(--close-space)));
+    inline-size: min(62rem, calc(100% - 1rem), calc(var(--dialog-panel-height) * 4 / 3 + 2 * var(--close-space)));
     max-inline-size: none;
-    max-block-size: calc(100dvh - 1rem);
-    padding: var(--close-space);
-    border: 0;
-    overflow: hidden;
-    color: var(--text);
-    background: transparent;
   }
 
-  dialog:modal { overscroll-behavior: contain; }
-  dialog::backdrop { background: #000d; overflow: hidden; overscroll-behavior: contain; }
+  dialog::backdrop { background: #000d; }
 
   .preview-panel { position: relative; overflow: hidden; border-radius: 1rem; background: var(--panel); }
   .preview-panel img { width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; }
@@ -282,14 +271,6 @@ const showroomAlt: Record<string, string> = publicShowroomImages;
   }
 
   @media (max-width: 36rem) and (orientation: portrait) {
-    dialog {
-      --close-top: 0px;
-      --close-inset: calc(var(--close-size) / -2);
-      inline-size: calc(100% - var(--close-size) - 0.5rem);
-      padding: calc(var(--close-size) / 2) 0 0;
-      overflow: visible;
-    }
-
     .preview-panel img { border-radius: 1rem; }
 
     .preview-caption {

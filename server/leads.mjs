@@ -1,11 +1,9 @@
 import { createHash } from 'node:crypto';
-import nodemailer from 'nodemailer';
 import { companyTypes } from '../src/lead-options.mjs';
+import { createMailSender, emailPattern, teamEmail as recipient } from './mail.mjs';
 
-const recipient = 'team@autopixelai.com';
 const unavailable = 'We couldn’t confirm your enquiry. Please try again or email team@autopixelai.com.';
 const invalid = 'Please check the required fields and complete the security check.';
-const emailPattern = /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i;
 const uuidPattern = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 const limits = {
   firstName: 80, lastName: 80, email: 160, company: 160, companyType: 80, phone: 40,
@@ -36,14 +34,7 @@ export function createLeadRoutes({ env = process.env, verify = fetch, deliver } 
   const user = env.GOOGLE_SMTP_USER;
   const password = env.GOOGLE_SMTP_APP_PASSWORD?.replace(/\s/g, '');
   const enabled = Boolean(user && emailPattern.test(user) && password && env.TURNSTILE_SITE_KEY && env.TURNSTILE_SECRET_KEY);
-  if (enabled && !deliver) {
-    const transport = nodemailer.createTransport({
-      host: 'smtp.gmail.com', port: 465, secure: true, auth: { user, pass: password },
-      connectionTimeout: 10000, greetingTimeout: 10000, socketTimeout: 15000,
-      disableFileAccess: true, disableUrlAccess: true,
-    });
-    deliver = (mail) => transport.sendMail(mail);
-  }
+  if (enabled) deliver ??= createMailSender(env);
 
   // shortcut: request limits and receipts are per process; move them to shared storage before scaling beyond one instance.
   const receipts = new Map();

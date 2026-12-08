@@ -1,3 +1,7 @@
+---
+import DialogCornerClose from './DialogCornerClose.astro';
+---
+
 <section id="image-demo" tabindex="-1" class="upload-panel" aria-labelledby="upload-title">
   <h2 id="upload-title" class="visually-hidden">Vehicle photo</h2>
   <div class="drop-zone">
@@ -9,29 +13,45 @@
   <div id="photo-preview" hidden>
     <div class="photo-image"></div>
   </div>
-  <button class="button compare-photo" type="button" aria-label="Compare before and after" aria-haspopup="dialog" aria-controls="vehicle-photo-comparison" hidden>Compare <span class="arrow" aria-hidden="true"></span></button>
   <div class="photo-feedback">
-    <progress class="photo-spinner" aria-label="Photo processing" hidden></progress>
+    <progress class="photo-spinner" aria-label="Submitting photo" hidden></progress>
+    <p id="upload-status" role="status"></p>
+  </div>
+  <div id="photo-submitted" class="photo-submitted" hidden>
+    <div class="email-sent-mark" aria-hidden="true"><span></span></div>
     <div>
-      <p id="upload-status" role="status"></p>
-      <p class="photo-hint"></p>
+      <h3 id="photo-submitted-title" tabindex="-1">Photo submitted</h3>
+      <p>We’ll email your showroom photo to <strong id="photo-submitted-email"></strong> <span id="photo-submitted-when">when it’s ready.</span></p>
     </div>
   </div>
   <div class="photo-actions" hidden>
-    <button class="button check-result" type="button" hidden>Check result</button>
     <button class="text-link try-another" type="button">Choose another photo</button>
   </div>
-  <dialog id="vehicle-photo-comparison" class="photo-comparison-dialog" closedby="any" aria-labelledby="photo-comparison-title">
-    <div class="photo-comparison-header">
-      <h2 id="photo-comparison-title">Your photo, before and after</h2>
-      <form method="dialog">
-        <button class="close-comparison" type="submit" aria-label="Close comparison" autofocus></button>
+  <button class="text-link reopen-photo-email" type="button" aria-haspopup="dialog" aria-controls="photo-email-dialog" hidden>Enter email</button>
+  <dialog id="photo-email-dialog" class="photo-email-dialog dialog-corner-shell" aria-labelledby="photo-email-title" aria-describedby="photo-email-description">
+    <div class="photo-email-panel">
+      <h2 id="photo-email-title">Get your showroom photo</h2>
+      <div class="email-sent-mark" aria-hidden="true" hidden><span></span></div>
+      <p id="photo-email-description" role="status">Enter your work email to start processing. We’ll email your showroom photo when it’s ready.</p>
+      <form id="photo-email-form">
+        <label for="photo-work-email">Work email</label>
+        <input id="photo-work-email" type="email" name="email" placeholder="you@dealership.com" required maxlength="254"
+          autocomplete="email" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="send"
+          aria-invalid="false" aria-describedby="photo-email-hint photo-email-feedback" />
+        <p id="photo-email-hint" role="status">
+          <span class="photo-email-error-icon" aria-hidden="true" hidden>!</span>
+          <span class="photo-email-hint-text">Use your dealership email if you have one. Personal emails work too.</span>
+        </p>
+        <p id="photo-email-feedback" role="status"></p>
+        <div class="photo-email-actions">
+          <button class="button send-photo-email" type="submit">Start processing <span class="arrow" aria-hidden="true"></span></button>
+        </div>
       </form>
+      <div class="photo-email-actions email-sent-actions" hidden>
+        <form method="dialog"><button class="button email-done" type="submit">Done</button></form>
+      </div>
     </div>
-    <div class="photo-comparison-pair">
-      <figure><figcaption>Original</figcaption><div class="comparison-original"></div></figure>
-      <figure><figcaption>Showroom</figcaption><div class="comparison-finished"></div></figure>
-    </div>
+    <DialogCornerClose label="Close email popup" />
   </dialog>
   <noscript><p>Enable JavaScript to preview and process your photo.</p></noscript>
 </section>
@@ -42,88 +62,185 @@
   const dropZone = document.querySelector<HTMLElement>('.drop-zone')!;
   const preview = document.querySelector<HTMLElement>('#photo-preview')!;
   const imageSlot = document.querySelector('.photo-image')!;
-  const compareButton = document.querySelector<HTMLButtonElement>('.compare-photo')!;
-  const comparison = document.querySelector<HTMLDialogElement>('#vehicle-photo-comparison')!;
-  const originalComparison = comparison.querySelector('.comparison-original')!;
-  const finishedComparison = comparison.querySelector('.comparison-finished')!;
   const status = document.querySelector('#upload-status')!;
   const indicator = document.querySelector<HTMLProgressElement>('.photo-spinner')!;
-  const hint = document.querySelector('.photo-hint')!;
+  const submitted = document.querySelector<HTMLElement>('#photo-submitted')!;
+  const submittedTitle = document.querySelector<HTMLElement>('#photo-submitted-title')!;
+  const submittedEmail = document.querySelector<HTMLElement>('#photo-submitted-email')!;
+  const submittedWhen = document.querySelector<HTMLElement>('#photo-submitted-when')!;
   const actions = document.querySelector<HTMLElement>('.photo-actions')!;
-  const checkButton = document.querySelector<HTMLButtonElement>('.check-result')!;
   const resetButton = document.querySelector<HTMLButtonElement>('.try-another')!;
+  const emailDialog = document.querySelector<HTMLDialogElement>('#photo-email-dialog')!;
+  const emailTitle = document.querySelector<HTMLElement>('#photo-email-title')!;
+  const emailDescription = document.querySelector<HTMLElement>('#photo-email-description')!;
+  const emailFeedback = document.querySelector<HTMLElement>('#photo-email-feedback')!;
+  const emailForm = document.querySelector<HTMLFormElement>('#photo-email-form')!;
+  const emailInput = document.querySelector<HTMLInputElement>('#photo-work-email')!;
+  const emailHint = document.querySelector<HTMLElement>('#photo-email-hint')!;
+  const emailHintText = emailHint.querySelector<HTMLElement>('.photo-email-hint-text')!;
+  const emailErrorIcon = emailHint.querySelector<HTMLElement>('.photo-email-error-icon')!;
+  const defaultEmailHint = emailHintText.textContent!;
+  const emailSend = document.querySelector<HTMLButtonElement>('.send-photo-email')!;
+  const emailDone = document.querySelector<HTMLButtonElement>('.email-done')!;
+  const emailMark = emailDialog.querySelector<HTMLElement>('.email-sent-mark')!;
+  const emailSentActions = document.querySelector<HTMLElement>('.email-sent-actions')!;
+  const emailReopen = document.querySelector<HTMLButtonElement>('.reopen-photo-email')!;
   const types = new Set(['image/jpeg', 'image/png', 'image/webp']);
-  type Photo = { original: HTMLImageElement; receipt?: string };
-  type JobState = { state: 'processing' | 'paused' | 'ready' | 'failed'; imageUrl?: string; message?: string };
+  const retryMessage = 'Please try again in a moment.';
+  const fileFeedback: Record<number, string> = {
+    413: 'Choose a photo no larger than 15 MB.',
+    415: 'Choose a JPG, PNG or WebP photo.',
+    422: 'This photo could not be opened. Try a different photo.',
+  };
+  type Photo = { original: HTMLImageElement; file: File; submissionId: string; submitted?: boolean };
   let current: Photo | undefined;
-  let stream: EventSource | undefined;
-  let rotation: number | undefined;
-  const waitingCopy = {
-    uploading: ['Sending your photo…', ['Keep this page open while the upload finishes.']],
-    processing: ['Creating your showroom photo…', [
-      'We’re applying the showroom background.',
-      'Your result will appear here automatically.',
-      'You’ll be able to compare it with your original.',
-    ]],
-    loading: ['Loading the finished photo…', ['Your showroom image is ready.']],
-    checking: ['Checking your result…', ['We’re checking the photo you already sent.']],
-  } as const;
   const config = fetch('/api/demo/config', { signal: AbortSignal.timeout(10000) })
-    .then(async (response) => response.ok && (await response.json()).enabled === true)
-    .catch(() => false);
-
-  function closeStream() {
-    stream?.close();
-    stream = undefined;
-  }
+    .then(async (response) => response.ok ? await response.json() : null)
+    .catch(() => null);
 
   function clearPhoto() {
-    closeStream();
     if (current) URL.revokeObjectURL(current.original.src);
     current = undefined;
+    if (emailDialog.open) emailDialog.close();
+    emailForm.reset();
+    showEmailForm();
+    emailReopen.hidden = true;
+    submitted.hidden = true;
+    submittedEmail.textContent = '';
     imageSlot.replaceChildren();
-    originalComparison.replaceChildren();
-    finishedComparison.replaceChildren();
-    compareButton.hidden = true;
     preview.hidden = true;
     dropZone.hidden = false;
     actions.hidden = true;
-    checkButton.hidden = true;
-    checkButton.removeAttribute('aria-disabled');
     input.removeAttribute('aria-invalid');
     showStatus('');
   }
 
+  function showEmailForm() {
+    emailTitle.textContent = 'Get your showroom photo';
+    emailDescription.textContent = 'Enter your work email to start processing. We’ll email your showroom photo when it’s ready.';
+    emailFeedback.textContent = '';
+    showEmailIssue();
+    emailSend.removeAttribute('aria-disabled');
+    emailForm.hidden = false;
+    emailMark.hidden = true;
+    emailSentActions.hidden = true;
+  }
+
+  function showEmailIssue(message = '', invalidEmail = false) {
+    emailInput.setAttribute('aria-invalid', String(invalidEmail));
+    emailHint.classList.toggle('is-error', Boolean(message));
+    emailErrorIcon.hidden = !message;
+    const text = message || defaultEmailHint;
+    if (emailHintText.textContent !== text) emailHintText.textContent = text;
+  }
+
+  emailForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const photo = current;
+    if (!photo || photo.submitted || emailSend.getAttribute('aria-disabled') === 'true') return;
+    const email = emailInput.value.trim();
+    emailFeedback.textContent = 'Checking your email…';
+    showEmailIssue();
+    emailSend.setAttribute('aria-disabled', 'true');
+    showStatus(emailDialog.open ? '' : 'Checking your email…');
+    indicator.hidden = false;
+    const checking = window.setTimeout(() => {
+      if (current !== photo) return;
+      emailFeedback.textContent = 'Submitting your photo…';
+      if (!emailDialog.open) showStatus('Submitting your photo…');
+    }, 15000);
+    let feedback = retryMessage;
+    let invalidEmail = false;
+    try {
+      const body = new FormData();
+      body.set('image', photo.file);
+      body.set('submissionId', photo.submissionId);
+      body.set('source', window.location.pathname);
+      body.set('email', email);
+      const response = await fetch('/api/demo/jobs', {
+        method: 'POST',
+        body,
+        signal: AbortSignal.timeout(95000),
+      });
+      const result = await response.json();
+      if (current !== photo) return;
+      if (!response.ok || result.accepted !== true) {
+        if (result.field === 'email' && response.status === 400) {
+          invalidEmail = emailInput.value.trim() === email;
+          feedback = invalidEmail ? result.message || 'Check your email address or try another one.' : '';
+        } else feedback = fileFeedback[response.status] ?? retryMessage;
+        return;
+      }
+      photo.submitted = true;
+      const when = result.verificationPending
+        ? 'once your address is verified and the photo is ready.'
+        : 'when it’s ready.';
+      const deliveryMessage = `We’ll email your showroom photo to ${email} ${when}`;
+      emailReopen.hidden = true;
+      emailTitle.textContent = 'You’re all set';
+      emailDescription.textContent = `${deliveryMessage} You can close this page.`;
+      emailForm.hidden = true;
+      emailMark.hidden = false;
+      emailSentActions.hidden = false;
+      if (emailDialog.open) emailDone.focus({ preventScroll: true });
+      preview.hidden = true;
+      actions.hidden = true;
+      imageSlot.replaceChildren();
+      URL.revokeObjectURL(photo.original.src);
+      submittedEmail.textContent = email;
+      submittedWhen.textContent = when;
+      submitted.hidden = false;
+      showStatus(emailDialog.open ? '' : deliveryMessage, true);
+    } catch {
+      feedback = retryMessage;
+    } finally {
+      window.clearTimeout(checking);
+      if (current === photo) {
+        emailSend.removeAttribute('aria-disabled');
+        if (!photo.submitted) {
+          emailFeedback.textContent = '';
+          showEmailIssue(feedback, invalidEmail);
+          if (emailDialog.open) {
+            showStatus('');
+            if (invalidEmail) emailInput.focus();
+          }
+          else {
+            showOutcome(feedback);
+            emailReopen.hidden = false;
+          }
+        }
+      }
+    }
+  });
+  emailInput.addEventListener('invalid', (event) => {
+    event.preventDefault();
+    showEmailIssue(emailInput.validity.valueMissing
+      ? 'Enter your email address.'
+      : 'Enter a valid email address, like you@dealership.com.', true);
+    emailInput.focus();
+  });
+  emailInput.addEventListener('input', () => {
+    showEmailIssue();
+    if (emailSend.getAttribute('aria-disabled') !== 'true') emailFeedback.textContent = '';
+  });
+  emailReopen.addEventListener('click', () => {
+    emailReopen.hidden = true;
+    emailDialog.showModal();
+  });
+  emailDialog.addEventListener('close', () => {
+    if (current && !current.submitted) emailReopen.hidden = false;
+    if (current) (current.submitted ? submittedTitle : panel).focus({ preventScroll: true });
+  });
+
   function showStatus(message: string, announceOnly = false) {
-    window.clearInterval(rotation);
     indicator.hidden = true;
-    hint.textContent = '';
     status.classList.toggle('visually-hidden', announceOnly);
     status.textContent = message;
   }
 
-  function showWaiting(phase: keyof typeof waitingCopy) {
-    const [message, tips] = waitingCopy[phase];
-    if (!indicator.hidden && status.textContent === message) return;
-    showStatus(message);
-    indicator.hidden = false;
-    hint.textContent = tips[0];
-    if (tips.length > 1) {
-      let index = 0;
-      rotation = window.setInterval(() => {
-        index = (index + 1) % tips.length;
-        hint.textContent = tips[index];
-      }, 6000);
-    }
-  }
-
-  function showOutcome(message: string, canCheck = false) {
-    const restoreFocus = document.activeElement === checkButton;
+  function showOutcome(message: string) {
     showStatus(message);
     actions.hidden = false;
-    checkButton.hidden = !canCheck;
-    checkButton.removeAttribute('aria-disabled');
-    if (restoreFocus && checkButton.hidden) resetButton.focus();
   }
 
   function showError(message: string) {
@@ -141,7 +258,7 @@
     const image = new Image();
     image.alt = 'Your original vehicle photo';
     image.src = URL.createObjectURL(file);
-    const photo: Photo = { original: image };
+    const photo: Photo = { original: image, file, submissionId: crypto.randomUUID() };
     current = photo;
     try {
       await image.decode();
@@ -158,118 +275,14 @@
     imageSlot.replaceChildren(image);
     preview.hidden = false;
     dropZone.hidden = true;
-    const enabled = await config;
+    const demo = await config;
     if (current !== photo) return;
-    if (enabled) await upload(photo, file);
-    else showOutcome('Showroom processing is currently unavailable. You can still view your original.');
-  }
-
-  function checkAgain(message: string) {
-    closeStream();
-    showOutcome(message, true);
-  }
-
-  async function receive(photo: Photo, job: JobState) {
-    if (current !== photo) return;
-    if (job.state === 'processing') {
-      showWaiting('processing');
-      if (job.message) hint.textContent = job.message;
+    if (!demo?.enabled) {
+      showOutcome('Refresh the page and try again in a moment.');
       return;
     }
-    closeStream();
-    if (job.state === 'paused') {
-      checkAgain(job.message || 'Your photo is still processing. Check for the result again shortly.');
-      return;
-    }
-    if (job.state === 'failed' || !job.imageUrl) {
-      showOutcome(job.message || 'This photo could not be processed. Try another vehicle photo.');
-      return;
-    }
-    showWaiting('loading');
-    const finished = new Image();
-    finished.alt = 'Your vehicle photo with a showroom background';
-    finished.referrerPolicy = 'no-referrer';
-    finished.src = job.imageUrl;
-    try {
-      await finished.decode();
-    } catch {
-      if (current === photo) checkAgain('The finished photo could not load. Check the result again.');
-      return;
-    }
-    if (current !== photo) return;
-    originalComparison.replaceChildren(photo.original);
-    finishedComparison.replaceChildren(finished.cloneNode());
-    imageSlot.replaceChildren(finished);
-    compareButton.hidden = false;
-    const restoreFocus = actions.contains(document.activeElement);
-    actions.hidden = true;
-    showStatus('Finished photo available. Select Compare to view it alongside the original.', true);
-    if (restoreFocus) compareButton.focus({ preventScroll: true });
-  }
-
-  function watch(photo: Photo) {
-    const events = new EventSource(`/api/demo/jobs/${photo.receipt}/events`);
-    stream = events;
-    events.onmessage = (event) => { if (stream === events) void receive(photo, JSON.parse(event.data)); };
-    events.onerror = () => {
-      if (stream === events) checkAgain('The connection was interrupted. Check the result to continue.');
-    };
-  }
-
-  checkButton.addEventListener('click', async () => {
-    const photo = current;
-    if (!photo?.receipt || checkButton.getAttribute('aria-disabled') === 'true') return;
-    checkButton.setAttribute('aria-disabled', 'true');
-    showWaiting('checking');
-    try {
-      const response = await fetch(`/api/demo/jobs/${photo.receipt}`, { signal: AbortSignal.timeout(20000) });
-      const job = await response.json();
-      if (current !== photo) return;
-      if (response.status === 404 || response.status === 410) {
-        showOutcome(job.message || 'This result is no longer available. Try another photo.');
-        return;
-      }
-      if (!response.ok) throw new Error(job.message);
-      await receive(photo, job);
-      if (current === photo && job.state === 'processing') watch(photo);
-    } catch {
-      if (current === photo) checkAgain('Could not check the result. Try again shortly.');
-    }
-  });
-
-  async function upload(photo: Photo, file: File) {
-    showWaiting('uploading');
-    try {
-      const body = new FormData();
-      body.set('image', file);
-      body.set('submissionId', crypto.randomUUID());
-      const response = await fetch('/api/demo/jobs', { method: 'POST', body, signal: AbortSignal.timeout(95000) });
-      const job = await response.json();
-      if (current !== photo) return;
-      if (!response.ok || !job.receipt) throw new Error(job.message || 'Could not confirm the upload. Your photo may already be processing.');
-      photo.receipt = job.receipt;
-      showWaiting('processing');
-      watch(photo);
-    } catch (error) {
-      if (current !== photo) return;
-      showOutcome(error instanceof Error && error.name === 'Error' ? error.message : 'Could not confirm the upload. Your photo may already be processing.');
-    }
-  }
-
-  compareButton.addEventListener('click', () => comparison.showModal());
-  comparison.addEventListener('close', () => compareButton.focus({ preventScroll: true }));
-  if (!('closedBy' in HTMLDialogElement.prototype)) {
-    let startedOutside = false;
-    comparison.addEventListener('pointerdown', (event) => { startedOutside = event.target === comparison; });
-    comparison.addEventListener('click', (event) => {
-      if (startedOutside && event.target === comparison) {
-        const box = comparison.getBoundingClientRect();
-        if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) {
-          comparison.close();
-        }
-      }
-      startedOutside = false;
-    });
+    showStatus('Enter your email to start processing your photo.');
+    emailDialog.showModal();
   }
 
   input.addEventListener('change', () => {
@@ -301,7 +314,6 @@
     input.focus();
   });
   window.addEventListener('pagehide', (event) => {
-    if (stream) checkAgain('Check your photo to see if the showroom result is ready.');
     if (!event.persisted && current) URL.revokeObjectURL(current.original.src);
   });
 </script>
@@ -315,6 +327,27 @@
   }
 
   .upload-panel h2 { font: 700 clamp(2rem, 1.3rem + 2vw, 3.2rem)/1 var(--display); }
+  .upload-panel:has(.photo-submitted:not([hidden])) {
+    background: radial-gradient(ellipse at top left, #37251b 0%, transparent 64%), var(--panel);
+    border-color: #715645;
+    border-radius: 0.8rem;
+  }
+  .photo-submitted:not([hidden]) {
+    display: flex;
+    align-items: center;
+    gap: clamp(0.9rem, 3vw, 1.35rem);
+    padding-block: 0.6rem;
+  }
+  .photo-submitted .email-sent-mark:not([hidden]) {
+    flex: none;
+    margin: 0;
+  }
+  .photo-submitted h3 {
+    margin: 0 0 0.45rem;
+    font: 700 clamp(1.85rem, 3vw, 2.55rem)/1 var(--display);
+  }
+  .photo-submitted p { color: var(--muted); overflow-wrap: anywhere; }
+  .photo-submitted strong { color: var(--text); }
   .drop-zone {
     position: relative;
     min-block-size: 13rem;
@@ -334,23 +367,15 @@
   .upload-button { cursor: pointer; min-block-size: 3rem; }
   #vehicle-photo:focus-visible + label { outline: 2px solid var(--accent); outline-offset: 4px; }
   #photo-formats { font-size: 0.84rem; color: var(--muted); }
-  .upload-panel:has(.compare-photo:not([hidden])) { padding: 0; overflow: hidden; border-radius: 0.55rem; }
   .photo-image { overflow: hidden; border-radius: 0.55rem; }
-  .upload-panel:has(.compare-photo:not([hidden])) .photo-image { border-radius: 0; }
   .photo-image :global(img) {
     display: block;
     inline-size: 100%;
     block-size: auto;
   }
-  .compare-photo:not([hidden]) {
-    display: flex;
-    inline-size: fit-content;
-    margin: 0.9rem auto;
-  }
   .photo-feedback { display: flex; align-items: start; gap: 0.7rem; }
   .photo-feedback:has(#upload-status:not(:empty, .visually-hidden)) { margin-block-start: 1rem; }
   #upload-status { font-weight: 700; }
-  .photo-hint { font-size: 0.875rem; color: var(--muted); }
   .photo-spinner:not([hidden]) {
     appearance: none;
     flex: none;
@@ -375,52 +400,90 @@
     margin-block-start: 0.85rem;
   }
   .try-another { padding: 0.65rem 0; background: none; border: 0; color: var(--muted); font-weight: 700; }
-  .check-result[aria-disabled="true"] { opacity: 0.6; cursor: wait; }
-  .check-result[hidden] { display: none; }
-  .photo-comparison-dialog {
-    inline-size: min(76rem, calc(100% - 2rem));
-    max-block-size: calc(100dvh - 2rem);
+  .photo-email-dialog {
+    inline-size: min(calc(30rem + 2 * var(--close-space)), calc(100% - 1rem));
+  }
+  .photo-email-panel {
+    max-block-size: var(--dialog-panel-height);
     padding: clamp(1rem, 2.5vw, 2rem);
     overflow: auto;
     overscroll-behavior: contain;
-    border: 1px solid var(--rule);
+    border: 1px solid #715645;
     border-radius: 0.8rem;
-    background: var(--panel);
-    color: var(--text);
+    background: radial-gradient(ellipse at top left, #37251b 0%, transparent 64%), var(--panel);
   }
-  .photo-comparison-dialog::backdrop { background: #030201e8; overflow: hidden; overscroll-behavior: contain; }
-  .photo-comparison-header { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; }
-  .close-comparison {
-    position: relative;
-    inline-size: 2.75rem;
-    block-size: 2.75rem;
-    border: 1px solid var(--rule);
-    border-radius: 50%;
-    background: transparent;
-    color: var(--text);
-  }
-  .close-comparison:hover { color: var(--accent); border-color: var(--accent); }
-  .close-comparison::before, .close-comparison::after {
-    content: '';
-    position: absolute;
-    inset: 50% auto auto 50%;
-    inline-size: 0.9rem;
-    block-size: 1px;
-    background: currentColor;
-    transform: translate(-50%, -50%) rotate(45deg);
-  }
-  .close-comparison::after { transform: translate(-50%, -50%) rotate(-45deg); }
-  .photo-comparison-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin-block-start: 1rem; }
-  .photo-comparison-pair figure { margin: 0; }
-  .photo-comparison-pair figcaption { margin-block-end: 0.4rem; font-size: 0.875rem; font-weight: 700; }
-  .photo-comparison-pair :global(img) {
-    display: block;
+  .photo-email-dialog::backdrop { background: #030201e8; }
+  .photo-email-dialog h2 { font-size: clamp(2rem, 6vw, 2.75rem); }
+  #photo-email-description { margin-block: 0.95rem 1.25rem; color: var(--muted); }
+  #photo-email-form label { display: block; margin-block-end: 0.4rem; font-weight: 700; }
+  #photo-work-email {
     inline-size: 100%;
-    block-size: auto;
-    border-radius: 0.55rem;
+    padding: 0.78rem 0.85rem;
+    border: 1px solid #857365;
+    border-radius: 0.35rem;
+    background: #100e0d;
+    color: var(--text);
+    font: inherit;
+    font-size: 1rem;
   }
-
-  @media (max-width: 42rem) { .photo-comparison-pair { grid-template-columns: minmax(0, 1fr); } }
-
+  #photo-work-email:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  #photo-work-email[aria-invalid="true"] { border-color: #ff998f; outline-color: #ff998f; }
+  #photo-email-hint, #photo-email-feedback { margin-block-start: 0.5rem; font-size: 0.875rem; color: var(--muted); }
+  #photo-email-hint.is-error {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.48rem;
+    color: #ff998f;
+    font-weight: 650;
+  }
+  .photo-email-error-icon:not([hidden]) {
+    display: grid;
+    place-items: center;
+    flex: 0 0 1.15rem;
+    block-size: 1.15rem;
+    margin-block-start: 0.08rem;
+    border-radius: 50%;
+    background: #ff998f;
+    color: #211412;
+    font-size: 0.82rem;
+    font-weight: 800;
+    line-height: 1;
+  }
+  #photo-email-feedback:empty { margin: 0; }
+  .photo-email-actions:not([hidden]) {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.55rem 1rem;
+    margin-block-start: 1.15rem;
+  }
+  .reopen-photo-email { padding: 0.65rem 0; border: 0; background: none; font: inherit; }
+  .send-photo-email[aria-disabled="true"] { opacity: 0.72; cursor: wait; }
+  .email-sent-mark:not([hidden]) {
+    display: grid;
+    place-items: center;
+    inline-size: 3.6rem;
+    block-size: 3.6rem;
+    margin-block-start: 1.1rem;
+    border-radius: 50%;
+    background: #a3edae;
+    color: #12381b;
+  }
+  .email-sent-mark span {
+    inline-size: 1.45rem;
+    block-size: 0.8rem;
+    border: solid currentColor;
+    border-width: 0 0 0.2rem 0.2rem;
+    transform: translateY(-0.13rem) rotate(-45deg);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .photo-email-dialog[open], .photo-submitted:not([hidden]), .email-sent-mark:not([hidden]) {
+      animation: photo-email-in 200ms ease-out both;
+    }
+    @keyframes photo-email-in {
+      from { opacity: 0; transform: translateY(5px) scale(0.97); }
+      to { opacity: 1; transform: none; }
+    }
+  }
   @media (pointer: coarse) { .drop-hint { display: none; } }
 </style>

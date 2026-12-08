@@ -8,6 +8,10 @@ services:
     startCommand: npm start
     healthCheckPath: /healthz
     autoDeployTrigger: 'off'
+    disk:
+      name: photo-demo
+      mountPath: /var/data
+      sizeGB: 1
     envVars:
       - key: NODE_VERSION
         value: '24.15.0'
@@ -23,3 +27,5 @@ services:
         sync: false
       - key: DEMO_JOB_SECRET
         sync: false
+      - key: DEMO_DB_PATH
+        value: /var/data/photo-demo.sqlite
