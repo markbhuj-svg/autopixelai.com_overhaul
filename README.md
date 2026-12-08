@@ -1,6 +1,6 @@
 # AutoPixelAI
 
-Local Astro implementation of the AutoPixelAI website. The site includes the Phyron-style video-ready homepage, Photo App, Showrooms, Try a Photo, Integrations & Partners, Book a Demo, and the original-case `/BlackFriday` campaign route.
+Local Astro implementation of the AutoPixelAI website. The site includes the Phyron-style video-ready homepage, Photo App, Showrooms, Try a Photo, Integrations & Partners, Book a Demo, and the `/holiday-gift/` campaign.
 
 ```sh
 npm ci

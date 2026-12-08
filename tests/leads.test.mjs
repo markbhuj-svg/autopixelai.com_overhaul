@@ -23,7 +23,7 @@ test('lead delivery requires consent and a matching Turnstile result, and dedupl
   });
   const data = {
     firstName: 'Sample', lastName: 'Dealer', email: 'buyer@example.com', company: 'Sample & <Family> Motors',
-    consent: true, sourcePage: '/BlackFriday', requestType: 'holiday-gift',
+    consent: true, sourcePage: '/holiday-gift/', requestType: 'holiday-gift',
     leadId: randomUUID(), turnstileToken: 'example.com',
   };
   function submit(body, origin = 'https://example.com') {

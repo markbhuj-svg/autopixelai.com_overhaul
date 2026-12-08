@@ -19,6 +19,10 @@ app.use((req, res, next) => {
   let path;
   try { path = decodeURIComponent(req.path).replace(/\/+/g, '/').toLowerCase(); }
   catch { return res.sendStatus(400); }
+  if (/^\/(?:blackfriday|holiday-gift)(?:\/index\.html)?\/?$/.test(path) &&
+      req.path !== '/holiday-gift/' && ['GET', 'HEAD'].includes(req.method)) {
+    return res.redirect(301, '/holiday-gift/' + req.url.slice(req.path.length));
+  }
   if (/^\/(?:seeall|viewall)(?:\.html)?(?:\/|$)/.test(path) ||
       /^\/(?:inventory|vlp)(?:\/|$)/.test(path) ||
       /^\/assets\/client-comparison\//.test(path) ||
@@ -55,7 +59,6 @@ app.use((req, res, next) => {
 });
 app.get('/healthz', (_req, res) => res.set('Cache-Control', 'no-store').json({ status: 'ok' }));
 app.get('/photo-app.html', (req, res) => res.redirect(301, '/photo-app/' + req.url.slice(req.path.length)));
-app.get('/BlackFriday', (_req, res) => res.sendFile('BlackFriday/index.html', { root: dist }));
 app.use('/_astro', express.static(fileURLToPath(new URL('../dist/_astro/', import.meta.url)), {
   maxAge: '1y', immutable: true, index: false, redirect: false,
 }));

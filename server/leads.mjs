@@ -121,7 +121,7 @@ export function createLeadRoutes({ env = process.env, verify = fetch, deliver } 
       }
 
       const name = [lead.firstName, lead.lastName].filter(Boolean).join(' ');
-      const notification = /^\/BlackFriday\/?$/.test(lead.sourcePage)
+      const notification = /^\/(?:holiday-gift|blackfriday)\/?$/i.test(lead.sourcePage)
         ? holidayGiftNotification(lead, name, receivedAt)
         : {
           subject: `Demo enquiry: ${lead.company}`,

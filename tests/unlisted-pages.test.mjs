@@ -71,7 +71,15 @@ test('production routes preserve redirects and noindex policies', async (t) => {
     const legacy = await fetch(base + '/photo-app.html?utm_source=legacy%20link', { method, redirect: 'manual' });
     assert.equal(legacy.status, 301);
     assert.equal(legacy.headers.get('location'), '/photo-app/?utm_source=legacy%20link');
+    for (const alias of ['/BlackFriday', '/blackfriday/', '/BlackFriday/index.html', '/holiday-gift', '/holiday-gift/index.html']) {
+      const campaign = await fetch(base + alias + '?utm_source=legacy%20link', { method, redirect: 'manual' });
+      assert.equal(campaign.status, 301, alias);
+      assert.equal(campaign.headers.get('location'), '/holiday-gift/?utm_source=legacy%20link');
+    }
   }
+  const holidayGift = await fetch(base + '/holiday-gift/', { redirect: 'manual' });
+  assert.equal(holidayGift.status, 200);
+  assert.equal(holidayGift.headers.get('x-robots-tag'), null);
   const photoApp = await fetch(base + '/photo-app/', { redirect: 'manual' });
   assert.equal(photoApp.status, 200);
   assert.equal(photoApp.headers.get('x-robots-tag'), null);

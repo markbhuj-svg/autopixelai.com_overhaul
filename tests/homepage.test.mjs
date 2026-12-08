@@ -125,7 +125,7 @@ test('the visualizer serves ten ordered processed views for all vehicle and back
 test('every launch route is built, linked, and included in the sitemap', async () => {
   const routes = [
     '/', '/photo-app/', '/virtual-showrooms/',
-    '/try-it/', '/integrations/', '/book-a-demo/', '/BlackFriday',
+    '/try-it/', '/integrations/', '/book-a-demo/', '/holiday-gift/',
   ];
   const origin = 'https://www.autopixelai.com';
   const pages = new Map();
@@ -165,15 +165,15 @@ test('every launch route is built, linked, and included in the sitemap', async (
     }
   }
 
-  assert.ok(home.includes('href="/BlackFriday#offer-form"'));
+  assert.ok(home.includes('href="/holiday-gift/#offer-form"'));
   assert.match(home, /<dialog[^>]*id="holiday-offer"/);
   assert.match(home, /Year End Holiday Gift/);
   assert.match(home, /holiday-lights[^>]*aria-hidden="true"/);
   assert.match(home, /<link rel="icon"[^>]*href="\/favicon\.png"/);
-  const campaign = pages.get('/BlackFriday');
+  const campaign = pages.get('/holiday-gift/');
   const nav = campaign.split('aria-label="Main navigation"')[1].split('</nav>')[0];
-  assert.match(nav, /href="\/try-it\/"[^>]*>Try a Photo<\/a>\s*<a class="header-offer" href="\/BlackFriday" aria-current="page"/);
-  assert.match(campaign, /<a class="header-offer mobile-offer" href="\/BlackFriday" aria-current="page"/);
+  assert.match(nav, /href="\/try-it\/"[^>]*>Try a Photo<\/a>\s*<a class="header-offer" href="\/holiday-gift\/" aria-current="page"/);
+  assert.match(campaign, /<a class="header-offer mobile-offer" href="\/holiday-gift\/" aria-current="page"/);
   assert.match(campaign, /<form[^>]*id="holiday-offer-form"[^>]*action="\/api\/leads"/);
   const offerForm = campaign.match(/<form[^>]*id="holiday-offer-form"[^>]*>[\s\S]*?<\/form>/)?.[0] ?? '';
   const requiredFields = [...offerForm.matchAll(/<input[^>]*name="([^"]+)"[^>]*\brequired\b/g)].map((match) => match[1]);
