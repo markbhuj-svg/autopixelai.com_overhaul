@@ -190,9 +190,10 @@ test('every launch route is built, linked, and included in the sitemap', async (
     }
     assert.doesNotMatch(page, /2 months free|two months free/i);
   }
-  assert.match(home, /Your Signature Showroom/);
-  assert.doesNotMatch(home, /Give every vehicle in your inventory a professional setting that is uniquely yours\./);
-  assert.match(campaign, /Give every vehicle in your inventory a professional setting that is uniquely yours\./);
+  for (const page of [home, campaign]) {
+    assert.match(page, /Your Signature Showroom/);
+    assert.match(page, /A custom virtual showroom with your dealership’s colours and logo\./);
+  }
   assert.match(campaign, /<dialog[^>]*id="lead-confirmation"[^>]*aria-labelledby="lead-confirmation-title"/);
   assert.match(campaign, /Merry Christmas!\s*<strong[^>]*>Your Three Gifts Are on Their Way\./);
   assert.match(campaign, /No purchase\. No commitment\. No strings attached\./);

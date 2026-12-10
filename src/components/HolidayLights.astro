@@ -27,7 +27,7 @@ const bulbs = Array.from({ length: compact ? 8 : 16 });
     --bulb: #f6d99e;
     --tilt: -12deg;
     position: relative;
-    block-size: 0.42rem;
+    block-size: var(--holiday-wire-depth, 0.42rem);
     border-block-end: 1px solid rgb(167 161 119 / 0.32);
     border-radius: 0 0 50% 50%;
   }
@@ -40,11 +40,11 @@ const bulbs = Array.from({ length: compact ? 8 : 16 });
     content: '';
     position: absolute;
     inset: calc(100% - 1px) auto auto 50%;
-    inline-size: 0.24rem;
-    block-size: 0.36rem;
+    inline-size: var(--holiday-bulb-width, 0.24rem);
+    block-size: var(--holiday-bulb-height, 0.36rem);
     border-radius: 38% 38% 55% 55%;
     background: var(--bulb);
-    box-shadow: 0 0 0.45rem color-mix(in srgb, var(--bulb) 62%, transparent);
+    box-shadow: 0 0 var(--holiday-bulb-glow, 0.45rem) color-mix(in srgb, var(--bulb) 62%, transparent);
     translate: -50% 0;
     rotate: var(--tilt);
   }

@@ -1,6 +1,7 @@
 ---
 import SiteLayout from '../layouts/SiteLayout.astro';
 import ChristmasGifts from '../components/ChristmasGifts.astro';
+import HolidayLights from '../components/HolidayLights.astro';
 import HolidaySnow from '../components/HolidaySnow.astro';
 import LeadConfirmation from '../components/LeadConfirmation.astro';
 import { campaignName, campaignUrl } from '../site';
@@ -13,48 +14,61 @@ import '../styles/christmas.css';
   path={campaignUrl}
 >
   <div class="christmas christmas-page">
-    <section class="christmas-hero" aria-labelledby="christmas-title">
+    <div class="christmas-stage">
+      <img class="christmas-tree" src="/media/holiday-tree.webp" width="560" height="747" alt="" decoding="async" />
+      <section class="christmas-hero" aria-labelledby="christmas-title">
+        <div class="christmas-garland christmas-garland-hero"><HolidayLights /></div>
+        <HolidaySnow />
+        <div class="wrap christmas-intro">
+          <p class="christmas-byline">A Christmas Gift from AutoPixel AI</p>
+          <h1 id="christmas-title">Three Christmas Gifts. <span>For Every Dealership.</span></h1>
+          <p class="christmas-lead">This Christmas, we have something special for your dealership. Three thoughtfully selected gifts to transform the way you showcase your vehicles online.</p>
+          <p class="christmas-signoff">From our team to yours.</p>
+          <a class="button" href="#christmas-gift-boxes">Go ahead. Unwrap your gifts! <span class="arrow" aria-hidden="true"></span></a>
+        </div>
+      </section>
+
+      <section class="christmas-unwrapping" aria-label="Unwrap your Christmas gifts">
+        <img class="christmas-santa" src="/media/holiday-santa-toy.webp" width="640" height="640" alt="" decoding="async" />
+        <HolidaySnow />
+        <div class="wrap">
+          <ChristmasGifts id="christmas-gift-boxes" />
+        </div>
+      </section>
+    </div>
+
+    <section id="offer-form" class="christmas-acceptance" aria-labelledby="christmas-form-title">
+      <div class="christmas-garland christmas-garland-form"><HolidayLights /></div>
       <HolidaySnow />
-      <div class="wrap christmas-intro">
-        <p class="christmas-byline">A Christmas Gift from AutoPixel AI</p>
-        <h1 id="christmas-title">Three Christmas Gifts. <span>For Every Dealership.</span></h1>
-        <p class="christmas-lead">This Christmas, we have something special for your dealership. Three thoughtfully selected gifts to transform the way you showcase your vehicles online.</p>
-        <p class="christmas-signoff">From our team to yours.</p>
-        <a class="button" href="#christmas-gift-boxes">Go ahead. Unwrap your gifts! <span class="arrow" aria-hidden="true"></span></a>
-      </div>
-    </section>
-
-    <section class="wrap christmas-unwrapping" aria-label="Unwrap your Christmas gifts">
-      <ChristmasGifts id="christmas-gift-boxes" />
-    </section>
-
-    <section id="offer-form" class="wrap christmas-acceptance" aria-labelledby="christmas-form-title">
-      <div class="christmas-paper">
-        <h2 id="christmas-form-title">Help Us Send Your Gifts to You.</h2>
-        <p>All we need are three little details.</p>
-        <form id="holiday-offer-form" method="post" action="/api/leads" aria-labelledby="christmas-form-title">
-          <div class="christmas-fields">
-            <label for="holiday-offer-name">Your Name
-              <input id="holiday-offer-name" name="name" autocomplete="name" maxlength="80" pattern={String.raw`.*\S.*`} required />
-            </label>
-            <label for="holiday-offer-email">Your Email
-              <input id="holiday-offer-email" name="email" type="email" autocomplete="email" maxlength="160" required />
-            </label>
-            <label for="holiday-offer-company">Your Dealership Name
-              <input id="holiday-offer-company" name="company" autocomplete="organization" maxlength="160" pattern={String.raw`.*\S.*`} required />
-            </label>
+      <img class="christmas-gift-stack" src="/media/holiday-gifts.webp" width="640" height="640" alt="" loading="lazy" decoding="async" />
+      <div class="wrap christmas-acceptance-layout">
+        <div class="christmas-paper">
+          <h2 id="christmas-form-title">Help Us Send Your Gifts to You.</h2>
+          <p>All we need are three little details.</p>
+          <form id="holiday-offer-form" method="post" action="/api/leads" aria-labelledby="christmas-form-title">
+            <div class="christmas-fields">
+              <label for="holiday-offer-name">Your Name
+                <input id="holiday-offer-name" name="name" autocomplete="name" maxlength="80" pattern={String.raw`.*\S.*`} required />
+              </label>
+              <label for="holiday-offer-email">Your Email
+                <input id="holiday-offer-email" name="email" type="email" autocomplete="email" maxlength="160" required />
+              </label>
+              <label for="holiday-offer-company">Your Dealership Name
+                <input id="holiday-offer-company" name="company" autocomplete="organization" maxlength="160" pattern={String.raw`.*\S.*`} required />
+              </label>
+            </div>
+            <div hidden><label>Leave this field empty <input name="contactWebsite" tabindex="-1" autocomplete="off" /></label></div>
+            <p id="holiday-offer-consent" class="christmas-form-note">By accepting the gifts, you agree that AutoPixelAI can email you about this request.</p>
+            <div data-lead-security></div>
+            <button class="button" type="submit" name="consent" value="yes" aria-describedby="holiday-offer-consent" disabled>Send Me My Christmas Gifts <span class="arrow" aria-hidden="true"></span></button>
+            <p class="christmas-form-note" data-lead-note hidden>This is a local preview.</p>
+            <p class="christmas-form-note" role="status" data-lead-status></p>
+            <noscript><p>Enable JavaScript to accept the gifts, or email <a href="mailto:team@autopixelai.com">team@autopixelai.com</a>.</p></noscript>
+          </form>
+          <div class="christmas-promise">
+            <p>That’s it. All three gifts are yours.</p>
+            <p><strong>No purchase. No commitment. No strings attached.</strong></p>
           </div>
-          <div hidden><label>Leave this field empty <input name="contactWebsite" tabindex="-1" autocomplete="off" /></label></div>
-          <p id="holiday-offer-consent" class="christmas-form-note">By accepting the gifts, you agree that AutoPixelAI can email you about this request.</p>
-          <div data-lead-security></div>
-          <button class="button" type="submit" name="consent" value="yes" aria-describedby="holiday-offer-consent" disabled>Send Me My Christmas Gifts <span class="arrow" aria-hidden="true"></span></button>
-          <p class="christmas-form-note" data-lead-note hidden>This is a local preview.</p>
-          <p class="christmas-form-note" role="status" data-lead-status></p>
-          <noscript><p>Enable JavaScript to accept the gifts, or email <a href="mailto:team@autopixelai.com">team@autopixelai.com</a>.</p></noscript>
-        </form>
-        <div class="christmas-promise">
-          <p>That’s it. All three gifts are yours.</p>
-          <p><strong>No purchase. No commitment. No strings attached.</strong></p>
         </div>
       </div>
     </section>
@@ -88,11 +102,19 @@ import '../styles/christmas.css';
 </script>
 
 <style>
-  .christmas-page { background: var(--christmas-green); }
+  .christmas-page {
+    background: var(--christmas-green);
+    --christmas-snow-opacity: 1.22;
+    --christmas-decoration-opacity: 0.48;
+  }
+  .christmas-stage {
+    position: relative;
+    isolation: isolate;
+  }
   .christmas-hero {
     position: relative;
     isolation: isolate;
-    padding-block: clamp(3rem, 8vw, 6.5rem) clamp(2rem, 5vw, 4.2rem);
+    padding-block: clamp(3.45rem, 8vw, 6.5rem) clamp(2rem, 5vw, 4.2rem);
     text-align: center;
   }
   .christmas-hero::before {
@@ -100,12 +122,46 @@ import '../styles/christmas.css';
     z-index: -1;
     inset: 0;
     content: '';
-    background:
-      radial-gradient(ellipse at 51% 27%, #395242, transparent 65%),
-      url('/media/holiday-tree.webp') left -2rem bottom / min(26vw, 23rem) auto no-repeat;
+    background: radial-gradient(ellipse at 51% 27%, #395242, transparent 65%);
     opacity: 0.48;
     pointer-events: none;
   }
+  .christmas-tree, .christmas-santa {
+    position: absolute;
+    z-index: -1;
+    block-size: auto;
+    max-block-size: 100%;
+    opacity: var(--christmas-decoration-opacity);
+    pointer-events: none;
+  }
+  .christmas-tree {
+    inset-block-end: 0.65rem;
+    inset-inline-start: clamp(0rem, calc((100vw - 76rem) / 7), 7rem);
+    inline-size: clamp(9rem, 25vw, 29rem);
+    object-fit: contain;
+    object-position: left bottom;
+  }
+  .christmas-santa {
+    inset-block-start: 0;
+    inset-inline-end: 0;
+    inline-size: clamp(5rem, 19vw, 23rem);
+    object-fit: contain;
+    object-position: right top;
+  }
+  .christmas-garland {
+    position: absolute;
+    z-index: 1;
+    inset-inline: 0;
+    block-size: 1.6rem;
+    pointer-events: none;
+    --holiday-wire-depth: 0.8rem;
+    --holiday-bulb-width: 0.33rem;
+    --holiday-bulb-height: 0.52rem;
+    --holiday-bulb-glow: 0.85rem;
+  }
+  .christmas-garland-hero { inset-block-start: 0.4rem; }
+  .christmas-garland-form { inset-block-start: 0; }
+  .christmas-garland-form :global(.holiday-lights) { inset-inline: 7%; }
   .christmas-intro { max-inline-size: 68rem; }
   .christmas-byline {
     margin-block-end: 0.75rem;
@@ -130,13 +186,38 @@ import '../styles/christmas.css';
     text-wrap: pretty;
   }
   .christmas-signoff { margin-block: 0.65rem 1.4rem; font-style: italic; }
-  .christmas-unwrapping, .christmas-acceptance { max-inline-size: 69rem; }
+  .christmas-unwrapping {
+    position: relative;
+    isolation: isolate;
+    padding-block-end: clamp(1.6rem, 4vw, 3.5rem);
+  }
+  .christmas-unwrapping .wrap { max-inline-size: 56rem; }
   .christmas-unwrapping :global(#christmas-gift-boxes), .christmas-acceptance {
     scroll-margin-block-start: calc(var(--header-height) + 1rem);
   }
-  .christmas-acceptance { padding-block: clamp(2.5rem, 6vw, 5rem); }
+  .christmas-acceptance {
+    position: relative;
+    isolation: isolate;
+    padding-block: clamp(2.5rem, 5vw, 4.5rem) clamp(1.25rem, 4vw, 3rem);
+    background: radial-gradient(ellipse at 21% 67%, #243e30, transparent 58%);
+  }
+  .christmas-acceptance-layout {
+    max-inline-size: 54rem;
+  }
+  .christmas-gift-stack {
+    position: absolute;
+    z-index: -1;
+    inset-inline-start: 0;
+    inset-block-end: 0.6rem;
+    inline-size: clamp(19rem, 30vw, 29rem);
+    block-size: auto;
+    opacity: var(--christmas-decoration-opacity);
+    filter: drop-shadow(0 0.7rem 1rem #0717107a);
+    pointer-events: none;
+  }
   .christmas-paper {
     --accent: #882538;
+    min-inline-size: 0;
     padding: clamp(1.4rem, 4vw, 3.25rem);
     border: 1px solid var(--christmas-gold);
     border-radius: 0.9rem;
@@ -192,8 +273,27 @@ import '../styles/christmas.css';
   .christmas-message p { margin-block-start: 0.6rem; text-wrap: pretty; }
   .christmas-message .christmas-message-signoff { color: #802235; margin-block: 1rem; }
 
+  @media (max-width: 64rem) {
+    .christmas-tree { inline-size: clamp(8rem, 22vw, 14rem); }
+  }
+
+  @media (max-width: 68rem) {
+    .christmas-acceptance { padding-block-end: calc(min(43vw, 13rem) + 0.6rem); }
+    .christmas-gift-stack { inline-size: min(43vw, 13rem); }
+  }
+
   @media (max-width: 43rem) {
     .christmas-fields { grid-template-columns: minmax(0, 1fr); }
-    .christmas-hero::before { background-size: auto, 10rem auto; background-position: center, left -4rem bottom; }
+    .christmas-unwrapping { padding-block-end: clamp(8.5rem, 28vw, 10.5rem); }
+    .christmas-tree { inline-size: min(27vw, 6rem); }
+    .christmas-santa {
+      inset-block: auto 0.65rem;
+      inline-size: min(30vw, 8rem);
+    }
+    .christmas-garland {
+      --holiday-wire-depth: 0.55rem;
+      --holiday-bulb-width: 0.27rem;
+      --holiday-bulb-height: 0.4rem;
+    }
   }
 </style>

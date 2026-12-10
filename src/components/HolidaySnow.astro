@@ -67,8 +67,8 @@ const flakes = waves.flatMap(({ count, duration, spread, brightness }, wave) =>
 
     @keyframes holiday-fall {
       from { translate: 0 0; opacity: 0; }
-      5% { opacity: var(--snow-brightness); }
-      36% { opacity: calc(var(--snow-brightness) * 0.7); }
+      5% { opacity: calc(var(--snow-brightness) * var(--christmas-snow-opacity, 1)); }
+      36% { opacity: calc(var(--snow-brightness) * var(--christmas-snow-opacity, 1) * 0.7); }
       to { translate: var(--snow-drift) var(--snow-travel); opacity: 0; }
     }
   }
