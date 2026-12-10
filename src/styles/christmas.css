@@ -1,0 +1,17 @@
+.christmas {
+  --christmas-green: #0c241c;
+  --christmas-red: #9d293c;
+  --christmas-gold: #e8ca83;
+  --christmas-ivory: #f5f0e5;
+  --accent: var(--christmas-gold);
+  --text: var(--christmas-ivory);
+  color: var(--text);
+}
+
+.christmas .button {
+  background: var(--christmas-gold);
+  border-color: var(--christmas-gold);
+  color: var(--christmas-green);
+}
+
+.christmas .button:hover { background: #f5dfaa; }

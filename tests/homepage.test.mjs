@@ -167,7 +167,8 @@ test('every launch route is built, linked, and included in the sitemap', async (
 
   assert.ok(home.includes('href="/holiday-gift/#offer-form"'));
   assert.match(home, /<dialog[^>]*id="holiday-offer"/);
-  assert.match(home, /Year End Holiday Gift/);
+  assert.match(home, /Three Christmas Gifts/);
+  assert.ok(home.includes('href="/holiday-gift/#christmas-gift-boxes"'));
   assert.match(home, /holiday-lights[^>]*aria-hidden="true"/);
   assert.match(home, /<link rel="icon"[^>]*href="\/favicon\.png"/);
   const campaign = pages.get('/holiday-gift/');
@@ -177,14 +178,24 @@ test('every launch route is built, linked, and included in the sitemap', async (
   assert.match(campaign, /<form[^>]*id="holiday-offer-form"[^>]*action="\/api\/leads"/);
   const offerForm = campaign.match(/<form[^>]*id="holiday-offer-form"[^>]*>[\s\S]*?<\/form>/)?.[0] ?? '';
   const requiredFields = [...offerForm.matchAll(/<input[^>]*name="([^"]+)"[^>]*\brequired\b/g)].map((match) => match[1]);
-  assert.deepEqual(requiredFields, ['email', 'name', 'company']);
+  assert.deepEqual(requiredFields, ['name', 'email', 'company']);
   assert.equal([...offerForm.matchAll(/pattern="\.\*\\S\.\*"/g)].length, 2);
   assert.match(offerForm, /<button[^>]*type="submit"[^>]*name="consent"[^>]*aria-describedby="holiday-offer-consent"/);
-  assert.match(campaign, /Claim the Holiday Gift/);
+  assert.match(offerForm, /Send Me My Christmas Gifts/);
+  for (const [page, prefix] of [[campaign, 'christmas-gift-boxes'], [home, 'popup-gift-boxes']]) {
+    for (const number of ['01', '02', '03']) {
+      const id = prefix + '-' + number;
+      assert.ok(page.includes(`aria-expanded="false" aria-controls="${id}"`));
+      assert.match(page, new RegExp(`<article id="${id}"[^>]* hidden[^>]*data-gift-note`));
+    }
+    assert.doesNotMatch(page, /2 months free|two months free/i);
+  }
+  assert.match(home, /Your Signature Showroom/);
+  assert.doesNotMatch(home, /Give every vehicle in your inventory a professional setting that is uniquely yours\./);
+  assert.match(campaign, /Give every vehicle in your inventory a professional setting that is uniquely yours\./);
   assert.match(campaign, /<dialog[^>]*id="lead-confirmation"[^>]*aria-labelledby="lead-confirmation-title"/);
-  assert.match(campaign, /Holiday gift\s*<strong[^>]*>request received\./);
-  assert.match(campaign, /Book My Offer Call/);
-  assert.match(campaign, /data-comparison-pairs=/);
+  assert.match(campaign, /Merry Christmas!\s*<strong[^>]*>Your Three Gifts Are on Their Way\./);
+  assert.match(campaign, /No purchase\. No commitment\. No strings attached\./);
 });
 
 test('both vehicle uploaders and the demo enquiry have on-page controls', async () => {

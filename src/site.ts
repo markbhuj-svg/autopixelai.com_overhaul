@@ -2,7 +2,7 @@ export const liveSite = 'https://www.autopixelai.com';
 export const bookingUrl = '/book-a-demo/';
 export const tryPhotoUrl = '/try-it/';
 export const campaignUrl = '/holiday-gift/';
-export const campaignName = 'Year End Holiday Gift';
+export const campaignName = 'Three Christmas Gifts.';
 export const campaignLabel = 'Holiday Gift';
 
 export const signInUrl = 'https://crm.autopixelai.com/';

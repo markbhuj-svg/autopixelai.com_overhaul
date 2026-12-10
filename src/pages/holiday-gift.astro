@@ -1,164 +1,199 @@
 ---
 import SiteLayout from '../layouts/SiteLayout.astro';
-import HolidayLights from '../components/HolidayLights.astro';
+import ChristmasGifts from '../components/ChristmasGifts.astro';
 import HolidaySnow from '../components/HolidaySnow.astro';
 import LeadConfirmation from '../components/LeadConfirmation.astro';
-import LeadQuestionnaire from '../components/LeadQuestionnaire.astro';
-import PhotoComparison from '../components/PhotoComparison.astro';
 import { campaignName, campaignUrl } from '../site';
-import '../styles/product.css';
-
-const meetingUrl = 'https://calendar.google.com/calendar/u/0/appointments/schedules/AcZssZ3slqCFKwEyJolW8dq6lsPh2uymHWEZwACtTdVOamZtjklwiFjAIrt2_tGn1qOpmYpa53IU1CTD';
+import '../styles/christmas.css';
 ---
+
 <SiteLayout
   title={campaignName}
-  description="Claim the AutoPixelAI Year End Holiday Gift. Get two months free on any monthly package, with website and listing integration included."
+  description="Unwrap three Christmas gifts from AutoPixelAI for your dealership. Get a signature showroom, assisted setup and supported integrations, and one month of vehicle image services."
   path={campaignUrl}
 >
-  <section class="product-hero campaign">
-    <HolidaySnow />
-    <div class="wrap product-split">
-      <div>
-        <p class="campaign-byline">From AutoPixelAI</p>
-        <h1>{campaignName}</h1>
-        <p class="campaign-benefit">2 months free.</p>
-        <p class="product-lead">Give every vehicle listing a showroom-ready look. Sign up for any monthly package and get two months free, with website and listing integration included.</p>
-        <div class="product-actions">
-          <a class="button" href="#offer-form">Claim the Holiday Gift <span class="arrow" aria-hidden="true"></span></a>
+  <div class="christmas christmas-page">
+    <section class="christmas-hero" aria-labelledby="christmas-title">
+      <HolidaySnow />
+      <div class="wrap christmas-intro">
+        <p class="christmas-byline">A Christmas Gift from AutoPixel AI</p>
+        <h1 id="christmas-title">Three Christmas Gifts. <span>For Every Dealership.</span></h1>
+        <p class="christmas-lead">This Christmas, we have something special for your dealership. Three thoughtfully selected gifts to transform the way you showcase your vehicles online.</p>
+        <p class="christmas-signoff">From our team to yours.</p>
+        <a class="button" href="#christmas-gift-boxes">Go ahead. Unwrap your gifts! <span class="arrow" aria-hidden="true"></span></a>
+      </div>
+    </section>
+
+    <section class="wrap christmas-unwrapping" aria-label="Unwrap your Christmas gifts">
+      <ChristmasGifts id="christmas-gift-boxes" />
+    </section>
+
+    <section id="offer-form" class="wrap christmas-acceptance" aria-labelledby="christmas-form-title">
+      <div class="christmas-paper">
+        <h2 id="christmas-form-title">Help Us Send Your Gifts to You.</h2>
+        <p>All we need are three little details.</p>
+        <form id="holiday-offer-form" method="post" action="/api/leads" aria-labelledby="christmas-form-title">
+          <div class="christmas-fields">
+            <label for="holiday-offer-name">Your Name
+              <input id="holiday-offer-name" name="name" autocomplete="name" maxlength="80" pattern={String.raw`.*\S.*`} required />
+            </label>
+            <label for="holiday-offer-email">Your Email
+              <input id="holiday-offer-email" name="email" type="email" autocomplete="email" maxlength="160" required />
+            </label>
+            <label for="holiday-offer-company">Your Dealership Name
+              <input id="holiday-offer-company" name="company" autocomplete="organization" maxlength="160" pattern={String.raw`.*\S.*`} required />
+            </label>
+          </div>
+          <div hidden><label>Leave this field empty <input name="contactWebsite" tabindex="-1" autocomplete="off" /></label></div>
+          <p id="holiday-offer-consent" class="christmas-form-note">By accepting the gifts, you agree that AutoPixelAI can email you about this request.</p>
+          <div data-lead-security></div>
+          <button class="button" type="submit" name="consent" value="yes" aria-describedby="holiday-offer-consent" disabled>Send Me My Christmas Gifts <span class="arrow" aria-hidden="true"></span></button>
+          <p class="christmas-form-note" data-lead-note hidden>This is a local preview.</p>
+          <p class="christmas-form-note" role="status" data-lead-status></p>
+          <noscript><p>Enable JavaScript to accept the gifts, or email <a href="mailto:team@autopixelai.com">team@autopixelai.com</a>.</p></noscript>
+        </form>
+        <div class="christmas-promise">
+          <p>That’s it. All three gifts are yours.</p>
+          <p><strong>No purchase. No commitment. No strings attached.</strong></p>
         </div>
       </div>
-      <PhotoComparison />
-    </div>
-  </section>
+    </section>
 
-  <section class="product-callout holiday-integration">
-    <div class="wrap">
-      <div>
-        <h2>Free integration.</h2>
-        <p>Connect your dealership website and listing platforms at no integration cost.</p>
+    <section class="christmas-message" aria-labelledby="christmas-message-title">
+      <div class="wrap">
+        <h2 id="christmas-message-title">A Gift Should Be Just That. A Gift.</h2>
+        <p>Christmas is about giving without expecting anything in return.</p>
+        <p>We want you to experience what AutoPixel AI can do for your dealership, without asking you to make a commitment.</p>
+        <p>Enjoy all three gifts. Experience our work. Decide for yourself.</p>
+        <p class="christmas-message-signoff"><strong>Our gifts. Your dealership. Your decision.</strong></p>
+        <p>Merry Christmas and a prosperous New Year from the entire AutoPixel AI team.</p>
       </div>
-      <a class="text-link" href="#offer-form">Let’s get you connected <span class="arrow" aria-hidden="true"></span></a>
-    </div>
-  </section>
-
-  <section id="offer-form" class="product-section offer-section" aria-labelledby="offer-heading">
-    <HolidaySnow />
-    <div class="wrap product-split">
-      <img class="offer-gifts" src="/media/holiday-gifts.webp" width="640" height="640" alt="" loading="lazy" decoding="async" />
-      <div>
-        <h2 id="offer-heading">Claim your Holiday Gift.</h2>
-        <p class="product-lead">Send your details to record the date of your offer request. We’ll email you a link to book a meeting.</p>
-        <div class="offer-contact">
-          <h3>Ready to book?</h3>
-          <p>Book directly to discuss and claim the offer.</p>
-          <a class="text-link" href={meetingUrl}>Book a meeting <span class="arrow" aria-hidden="true"></span></a>
-          <address>
-            <a href="tel:+14372373275">+1 (437) 237-3275</a>
-            <a href="mailto:team@autopixelai.com">team@autopixelai.com</a>
-          </address>
-        </div>
-      </div>
-      <LeadQuestionnaire
-        id="holiday-offer-form"
-        labelledBy="offer-heading"
-        requestType="holiday-gift"
-        emailQuestion="Enter your email to claim 2 months free."
-        emailHint="We’ll send you the next steps for your Year End Holiday Gift."
-        submitLabel="Claim the Holiday Gift"
-        consent="By claiming the gift, you agree that AutoPixelAI can contact you about this request."
-      >
-        <HolidayLights slot="decoration" compact />
-      </LeadQuestionnaire>
-    </div>
-  </section>
-  <LeadConfirmation meetingUrl={meetingUrl} />
+    </section>
+    <LeadConfirmation holiday />
+  </div>
 </SiteLayout>
 
+<script>
+  import { bindLeadForm } from '../lead-form';
+
+  const form = document.querySelector<HTMLFormElement>('#holiday-offer-form')!;
+  bindLeadForm(form, {
+    requestType: 'christmas-gifts',
+    preview: () => {
+      const dialog = document.querySelector<HTMLDialogElement>('#lead-confirmation')!;
+      dialog.querySelector<HTMLElement>('[data-confirmation-preview]')!.hidden = false;
+      dialog.showModal();
+    },
+  });
+</script>
+
 <style>
-  .campaign, .holiday-integration, .offer-section { --accent: #f3d28f; }
-  .campaign {
+  .christmas-page { background: var(--christmas-green); }
+  .christmas-hero {
     position: relative;
     isolation: isolate;
-    background: radial-gradient(ellipse at 22% 42%, #24392b, transparent 68%),
-      linear-gradient(var(--background), #0d1a13 40% 72%, var(--background));
+    padding-block: clamp(3rem, 8vw, 6.5rem) clamp(2rem, 5vw, 4.2rem);
+    text-align: center;
   }
-  .campaign-byline {
-    margin-block-end: 0.65rem;
-    color: var(--accent);
-    font-size: 0.8rem;
-    font-weight: 650;
+  .christmas-hero::before {
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    content: '';
+    background:
+      radial-gradient(ellipse at 51% 27%, #395242, transparent 65%),
+      url('/media/holiday-tree.webp') left -2rem bottom / min(26vw, 23rem) auto no-repeat;
+    opacity: 0.48;
+    pointer-events: none;
+  }
+  .christmas-intro { max-inline-size: 68rem; }
+  .christmas-byline {
+    margin-block-end: 0.75rem;
+    color: var(--christmas-gold);
+    font-size: clamp(0.7rem, 2vw, 0.85rem);
+    font-weight: 700;
     letter-spacing: 0.12em;
     text-transform: uppercase;
   }
-  .campaign h1 { max-inline-size: 12ch; text-wrap: balance; }
-  .campaign-benefit {
-    margin-block-start: 0.8rem;
-    color: var(--accent);
-    font: 700 clamp(2rem, 1.25rem + 2.6vw, 3.7rem)/1 var(--display);
+  .christmas-hero h1, .christmas-page h2 {
+    font: 700 clamp(2.3rem, 6vw, 4.25rem)/0.98 var(--display);
+    letter-spacing: -0.018em;
+    text-wrap: balance;
   }
-  .campaign .product-lead { margin-block-start: 0.8rem; }
-  .campaign::before {
-    content: '';
-    position: absolute;
-    z-index: -1;
-    inset: 0 46% 0 0;
-    background:
-      linear-gradient(90deg, #09151010, #101c16b3 70%),
-      url('/media/holiday-tree.webp') left bottom / auto 100% no-repeat;
-    mask-image: linear-gradient(90deg, #000 64%, transparent);
-    opacity: 0.62;
-    pointer-events: none;
+  .christmas-hero h1 { font-size: clamp(3rem, 8vw, 6.9rem); }
+  .christmas-hero h1 span { display: block; color: var(--christmas-gold); }
+  .christmas-lead {
+    max-inline-size: 49ch;
+    margin: 1.2rem auto 0;
+    color: #f5f0e5e6;
+    font-size: clamp(1rem, 1.6vw, 1.18rem);
+    text-wrap: pretty;
   }
-  .holiday-integration {
-    border-block: 1px solid #4d533c;
-    background: #142119;
+  .christmas-signoff { margin-block: 0.65rem 1.4rem; font-style: italic; }
+  .christmas-unwrapping, .christmas-acceptance { max-inline-size: 69rem; }
+  .christmas-unwrapping :global(#christmas-gift-boxes), .christmas-acceptance {
+    scroll-margin-block-start: calc(var(--header-height) + 1rem);
   }
-  .holiday-integration .text-link { color: var(--accent); }
-  .offer-section {
-    --gift-stack-width: clamp(18rem, 28vw, 30rem);
-    --lead-card-alignment: stretch;
-    --lead-card-border: #766649;
-    --lead-card-background: radial-gradient(ellipse at top left, #23382b, transparent 80%), #101a14;
-    --lead-input-border: #797765;
-    --lead-input-background: #0d1510;
-    container-type: inline-size;
-    position: relative;
-    isolation: isolate;
-    scroll-margin-block-start: 4.75rem;
-    background: radial-gradient(ellipse at 80% 48%, #17251b, transparent 65%);
+  .christmas-acceptance { padding-block: clamp(2.5rem, 6vw, 5rem); }
+  .christmas-paper {
+    --accent: #882538;
+    padding: clamp(1.4rem, 4vw, 3.25rem);
+    border: 1px solid var(--christmas-gold);
+    border-radius: 0.9rem;
+    background: var(--christmas-ivory);
+    color: var(--christmas-green);
+    color-scheme: light;
+    text-align: center;
   }
-  .offer-section .product-split {
-    --offer-wrap-max: 100rem;
-    position: relative;
-    inline-size: min(100%, var(--offer-wrap-max));
-    align-items: start;
+  .christmas-paper h2 + p { margin-block-start: 0.55rem; }
+  .christmas-paper form { margin-block-start: 1.35rem; }
+  .christmas-fields {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.8rem;
+    margin-block-end: 0.75rem;
+    text-align: start;
   }
-  .offer-gifts {
-    position: absolute;
-    z-index: -1;
-    grid-area: 1 / 1 / 2 / 2;
-    inset-block-end: 0;
-    inset-inline-start: calc(min(0px, (var(--offer-wrap-max) - 100cqi) / 2) - var(--gutter));
-    inline-size: var(--gift-stack-width);
-    block-size: auto;
-    translate: 0 4%;
-    opacity: 0.42;
-    filter: brightness(0.6);
-    pointer-events: none;
+  .christmas-fields label { font-weight: 650; font-size: 0.9rem; }
+  .christmas-fields input {
+    display: block;
+    inline-size: 100%;
+    min-block-size: 3rem;
+    margin-block-start: 0.3rem;
+    padding: 0.65rem 0.8rem;
+    border: 1px solid #7c8980;
+    border-radius: 0.35rem;
+    background: #fffdfa;
+    color: var(--christmas-green);
+    font-size: 1rem;
   }
-  .offer-contact h3 { font-size: 1.2rem; }
-  .offer-contact p, .offer-contact address { color: var(--muted); }
-  .offer-contact address { display: grid; justify-items: start; font-style: normal; }
-  .offer-contact a:hover { color: var(--accent); }
+  .christmas-fields input:user-invalid { border-color: #a41c33; }
+  .christmas-form-note { font-size: 0.85rem; }
+  .christmas-form-note:not(:empty) { margin-block: 0.55rem; }
+  [data-lead-security]:not(:empty) { margin-block-start: 0.75rem; }
+  .christmas-paper .button {
+    margin-block-start: 0.65rem;
+    border-color: var(--christmas-green);
+    background: var(--christmas-green);
+    color: var(--christmas-ivory);
+  }
+  .christmas-paper .button:hover:not(:disabled) { background: #1a3a2e; }
+  .christmas-paper .button:disabled { opacity: 0.65; cursor: default; }
+  .christmas-promise { margin-block-start: 1.15rem; }
+  .christmas-promise strong { color: #802235; }
+  .christmas-message {
+    padding-block: clamp(2.5rem, 5vw, 4.5rem);
+    background: #ede2c8;
+    color: var(--christmas-green);
+    text-align: center;
+  }
+  .christmas-message .wrap { max-inline-size: 52rem; }
+  .christmas-message h2 { margin-block-end: 1.15rem; }
+  .christmas-message p { margin-block-start: 0.6rem; text-wrap: pretty; }
+  .christmas-message .christmas-message-signoff { color: #802235; margin-block: 1rem; }
 
-  @media (max-width: 51rem) {
-    .campaign::before {
-      inset-inline-end: 0;
-      background-size: auto, auto 58%;
-      background-position: left top, left top 3.5rem;
-      opacity: 0.42;
-    }
-    .offer-section { --gift-stack-width: clamp(10rem, 49vw, 14rem); }
-    .offer-gifts { inset-block: -1.75rem auto; translate: none; }
+  @media (max-width: 43rem) {
+    .christmas-fields { grid-template-columns: minmax(0, 1fr); }
+    .christmas-hero::before { background-size: auto, 10rem auto; background-position: center, left -4rem bottom; }
   }
 </style>

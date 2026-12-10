@@ -2,36 +2,35 @@
 import DialogCornerClose from './DialogCornerClose.astro';
 import { tryPhotoUrl } from '../site';
 
-type Props = { meetingUrl?: string };
-const { meetingUrl } = Astro.props;
-const copy = meetingUrl ? {
-  title: 'Holiday gift',
-  outcome: 'request received.',
-  description: 'We’ve recorded your request for two free months. Our team will email you a link to book a call and go over the offer.',
-  action: 'Book My Offer Call',
-  href: meetingUrl,
-} : {
-  title: 'Inventory demo',
-  outcome: 'requested.',
-  description: 'We’ll email you to find a time and tailor the demo to how your team photographs and publishes inventory.',
-  action: 'Try a Photo',
-  href: tryPhotoUrl,
-};
+type Props = { holiday?: boolean };
+const { holiday = false } = Astro.props;
 ---
-<dialog id="lead-confirmation" class:list={['lead-confirmation dialog-corner-shell', { 'holiday-confirmation': meetingUrl }]} closedby="any" aria-labelledby="lead-confirmation-title" aria-describedby="lead-confirmation-detail">
+<dialog id="lead-confirmation" class:list={['lead-confirmation dialog-corner-shell', { 'christmas holiday-confirmation': holiday }]} closedby="any" aria-labelledby="lead-confirmation-title" aria-describedby="lead-confirmation-detail">
   <div class="confirmation-panel">
     <div class="confirmation-check" aria-hidden="true"></div>
-    <h2 id="lead-confirmation-title">{copy.title} <strong>{copy.outcome}</strong></h2>
-    <p id="lead-confirmation-detail">{copy.description}</p>
-    <p class="confirmation-reference">Reference <span data-lead-reference></span></p>
-    <a class="button" href={copy.href}>{copy.action} <span class="arrow" aria-hidden="true"></span></a>
-    <div class="confirmation-contact">
-      <p>Questions before we connect?</p>
-      <address>
-        <a class="text-link" href="mailto:team@autopixelai.com">team@autopixelai.com</a>
-        <a class="text-link" href="tel:+14372373275">+1 (437) 237-3275</a>
-      </address>
-    </div>
+    {holiday ? (
+      <>
+        <h2 id="lead-confirmation-title">Merry Christmas! <strong>Your Three Gifts Are on Their Way.</strong></h2>
+        <p class="confirmation-preview" data-confirmation-preview hidden>Local preview. Your details were not sent.</p>
+        <p id="lead-confirmation-detail">Thank you for accepting our Christmas gifts. Our team will be in touch by email to personalize your showroom, complete your integrations and activate your month of vehicle image services.</p>
+        <p>We look forward to creating something special for your dealership.</p>
+        <p>Warmest wishes,<br /><strong>The AutoPixel AI Team</strong></p>
+      </>
+    ) : (
+      <>
+        <h2 id="lead-confirmation-title">Inventory demo <strong>requested.</strong></h2>
+        <p id="lead-confirmation-detail">We’ll email you to find a time and tailor the demo to how your team photographs and publishes inventory.</p>
+        <p class="confirmation-reference">Reference <span data-lead-reference></span></p>
+        <a class="button" href={tryPhotoUrl}>Try a Photo <span class="arrow" aria-hidden="true"></span></a>
+        <div class="confirmation-contact">
+          <p>Questions before we connect?</p>
+          <address>
+            <a class="text-link" href="mailto:team@autopixelai.com">team@autopixelai.com</a>
+            <a class="text-link" href="tel:+14372373275">+1 (437) 237-3275</a>
+          </address>
+        </div>
+      </>
+    )}
   </div>
   <DialogCornerClose label="Close confirmation" />
 </dialog>
@@ -52,12 +51,14 @@ const copy = meetingUrl ? {
 
   .lead-confirmation::backdrop { background: #030201dc; }
 
-  .holiday-confirmation { --accent: #f3d28f; }
   .holiday-confirmation .confirmation-panel {
-    border-color: #766649;
-    background: radial-gradient(ellipse at top left, #263e2f, transparent 80%), #101c16;
+    border-color: #e8ca8380;
+    background: radial-gradient(ellipse at top left, #284939, transparent 80%), var(--christmas-green);
   }
-  .holiday-confirmation :is(.confirmation-check, .confirmation-contact) { border-color: #766649; }
+  .holiday-confirmation .confirmation-check { border-color: var(--christmas-gold); }
+  .holiday-confirmation #lead-confirmation-detail { color: var(--christmas-ivory); }
+  .holiday-confirmation p + p { margin-block-start: 0.8rem; }
+  .confirmation-preview { margin-block-end: 0.65rem; font-size: 0.85rem; color: var(--accent); }
 
   .confirmation-check {
     display: grid;

@@ -1,29 +1,29 @@
 ---
+import ChristmasGifts from './ChristmasGifts.astro';
 import DialogCornerClose from './DialogCornerClose.astro';
 import HolidayLights from './HolidayLights.astro';
 import HolidaySnow from './HolidaySnow.astro';
 import SiteLogo from './SiteLogo.astro';
 import { campaignName, campaignUrl } from '../site';
+import '../styles/christmas.css';
 ---
 
-<dialog id="holiday-offer" class="dialog-corner-shell" closedby="any" aria-labelledby="holiday-offer-title" aria-describedby="holiday-offer-description">
+<dialog id="holiday-offer" class="dialog-corner-shell christmas" closedby="any" aria-labelledby="holiday-offer-title" aria-describedby="holiday-offer-description">
   <div class="offer-layout">
-    <img class="offer-image" src="/media/showrooms/copper-atelier.webp" width="1280" height="960" fetchpriority="low" decoding="async" alt="" />
-    <div class="offer-copy">
-      <HolidaySnow />
-      <HolidayLights compact />
-      <SiteLogo />
-      <h2 id="holiday-offer-title">{campaignName}</h2>
-      <p id="holiday-offer-description"><strong>2 months free.</strong> On any monthly package, with website and listing integration included.</p>
-      <a class="button offer-claim" href={`${campaignUrl}#offer-form`}>Claim the Holiday Gift <span class="arrow" aria-hidden="true"></span></a>
-    </div>
+    <HolidaySnow />
+    <HolidayLights compact />
+    <SiteLogo />
+    <h2 id="holiday-offer-title">{campaignName} <span>For Every Dealership.</span></h2>
+    <p id="holiday-offer-description">Go ahead. Unwrap your gifts!</p>
+    <ChristmasGifts id="popup-gift-boxes" compact />
+    <a class="button offer-claim" href={`${campaignUrl}#offer-form`}>Accept Your Christmas Gifts <span class="arrow" aria-hidden="true"></span></a>
   </div>
-  <DialogCornerClose label="Close holiday offer" />
+  <DialogCornerClose label="Close Christmas offer" />
 </dialog>
 
 <script>
   const dialog = document.querySelector<HTMLDialogElement>('#holiday-offer')!;
-  const sessionKey = 'autopixelai-year-end-holiday-gift-seen';
+  const sessionKey = 'autopixelai-christmas-gifts-seen';
 
   function hasSeenOffer() {
     try { return sessionStorage.getItem(sessionKey) === '1'; }
@@ -50,85 +50,38 @@ import { campaignName, campaignUrl } from '../site';
 </script>
 
 <style>
-  dialog {
-    --accent: #f3d28f;
-    inline-size: min(64.5rem, calc(100% - 1rem));
-  }
-
-  dialog::backdrop {
-    background: #030201c9;
-    backdrop-filter: blur(5px);
-  }
-
+  dialog { inline-size: min(57rem, calc(100% - 1rem)); }
+  dialog::backdrop { background: #030201c9; backdrop-filter: blur(5px); }
   .offer-layout {
-    display: grid;
-    grid-template-columns: minmax(0, 0.86fr) minmax(0, 1.14fr);
-    max-block-size: var(--dialog-panel-height);
-    overflow: auto;
-    overscroll-behavior: contain;
-    border: 1px solid #84704c;
-    border-radius: 1rem;
-    background: radial-gradient(ellipse at 0% 0%, #263e2f, transparent 76%), #101c16;
-  }
-
-  .offer-copy {
     position: relative;
     isolation: isolate;
-    grid-area: 1 / 1;
-    padding: clamp(2.1rem, 3.5vw, 3.75rem) clamp(1.25rem, 2.5vw, 2.5rem);
-    align-content: center;
+    max-block-size: var(--dialog-panel-height);
+    padding: clamp(2rem, 5vw, 3.2rem) clamp(0.7rem, 4vw, 3rem) clamp(1.1rem, 4vw, 2.65rem);
+    overflow: auto;
+    overscroll-behavior: contain;
+    border: 1px solid #e8ca8380;
+    border-radius: 1rem;
+    background: radial-gradient(ellipse at 50% 0%, #284939, transparent 75%), var(--christmas-green);
+    text-align: center;
   }
-
-  .offer-copy::before {
-    content: '';
-    position: absolute;
-    z-index: -1;
-    inset: 10% 0 0 auto;
-    inline-size: 62%;
-    background: url('/media/holiday-tree.webp') right bottom / contain no-repeat;
-    opacity: 0.36;
-    pointer-events: none;
+  .offer-layout :global(.site-logo) {
+    margin-inline: auto;
+    inline-size: clamp(6rem, 12vw, 8rem);
   }
-
-  .offer-copy :global(.site-logo) { inline-size: 7.25rem; }
-  .offer-copy h2 {
-    margin-block: 0.55rem 0.8rem;
-    font: 700 clamp(2.5rem, 4.5vw, 4.25rem)/0.96 var(--display);
-    letter-spacing: -0.027em;
+  .offer-layout h2 {
+    margin-block: 0.4rem 0.75rem;
+    font: 700 clamp(2.05rem, 5.4vw, 4.2rem)/0.98 var(--display);
+    letter-spacing: -0.025em;
     text-wrap: balance;
   }
-
-  .offer-copy strong {
-    display: block;
-    margin-block-end: 0.4rem;
-    color: var(--accent);
-    font: 700 clamp(1.55rem, 3vw, 2.4rem)/1.1 var(--display);
-  }
-  .offer-copy p { max-inline-size: 35ch; color: #e1ded1; }
-  .offer-claim { margin-block-start: 1.25rem; }
-
-  .offer-image {
-    grid-area: 1 / 2;
-    inline-size: 100%;
-    block-size: 100%;
-    min-block-size: 0;
-    object-fit: cover;
-  }
-
-  @media (max-width: 55rem) {
-    dialog { inline-size: min(34rem, calc(100% - 1rem)); }
-    .offer-layout { grid-template-columns: minmax(0, 1fr); }
-    .offer-image { grid-area: 1 / 1; block-size: auto; }
-    .offer-copy { grid-area: 2 / 1; padding: 1.65rem clamp(1.15rem, 5vw, 2rem) 1.45rem; }
-    .offer-copy h2 { font-size: clamp(2.25rem, 8.6vw, 3.5rem); }
-    .offer-claim { margin-block-start: 1rem; }
-  }
+  .offer-layout h2 span { display: block; color: var(--christmas-gold); }
+  #holiday-offer-description { margin-block-end: 1rem; }
+  .offer-claim { margin-block-start: 1.15rem; }
 
   @media (prefers-reduced-motion: no-preference) {
     dialog[open] { animation: offer-enter 340ms cubic-bezier(0.16, 1, 0.3, 1) both; }
     @keyframes offer-enter {
       from { opacity: 0; translate: 0 0.8rem; scale: 0.98; }
-      to { opacity: 1; translate: 0; scale: 1; }
     }
   }
 </style>

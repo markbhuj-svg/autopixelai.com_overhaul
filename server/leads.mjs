@@ -31,9 +31,14 @@ function isSameOrigin(origin, host) {
 }
 
 function holidayGiftNotification(lead, name, receivedAt) {
-  const title = 'New Year End Holiday Gift request';
-  const offer = 'Two months free on a monthly AutoPixelAI package, with website and listing integration included.';
-  const followUp = 'Reply to this email to follow up with the requester and help them book a meeting.';
+  const christmasGifts = lead.requestType === 'christmas-gifts';
+  const title = christmasGifts ? 'New Christmas Gifts acceptance' : 'New Year End Holiday Gift request';
+  const offer = christmasGifts
+    ? 'The dealership accepted a custom signature showroom, account setup with supported integrations, and one month of vehicle image services.'
+    : 'Two months free on a monthly AutoPixelAI package, with website and listing integration included.';
+  const followUp = christmasGifts
+    ? 'Reply to this email to personalize the showroom, check supported integrations, and arrange the start of the image services month.'
+    : 'Reply to this email to follow up with the requester and help them book a meeting.';
   const fields = [
     ['Name', name],
     ['Email', lead.email],

@@ -56,6 +56,12 @@ test('lead delivery requires consent and a matching Turnstile result, and dedupl
   assert.doesNotMatch(sent[0].html, /<Family>/);
   assert.equal((await submit({ ...data, company: 'Changed company' })).code, 409);
 
+  const christmas = { ...data, requestType: 'christmas-gifts', leadId: randomUUID() };
+  assert.equal((await submit(christmas)).code, 202);
+  assert.equal(sent[1].subject, 'New Christmas Gifts acceptance · Sample & <Family> Motors');
+  assert.match(sent[1].text, /custom signature showroom, account setup with supported integrations, and one month of vehicle image services/);
+  assert.doesNotMatch(sent[1].text, /two months|monthly package/i);
+
   const off = createLeadRoutes({ env: {} });
   let config;
   off.config({}, { json: (value) => { config = value; } });

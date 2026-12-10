@@ -19,7 +19,7 @@ export function bindLeadForm(form: HTMLFormElement, options: {
   const status = form.querySelector<HTMLElement>('[data-lead-status]')!;
   const challenge = form.querySelector<HTMLElement>('[data-lead-security]')!;
   const confirmation = document.querySelector<HTMLDialogElement>('#lead-confirmation')!;
-  const confirmationReference = confirmation.querySelector('[data-lead-reference]')!;
+  const confirmationReference = confirmation.querySelector('[data-lead-reference]');
   const localPreview = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
   let token = '';
   let widget: string | undefined;
@@ -98,10 +98,12 @@ export function bindLeadForm(form: HTMLFormElement, options: {
         const shortReference = acceptedReference.slice(0, 8);
         if (typeof confirmation.showModal === 'function') {
           status.textContent = '';
-          confirmationReference.textContent = shortReference;
+          if (confirmationReference) confirmationReference.textContent = shortReference;
           confirmation.showModal();
         } else {
-          status.textContent = `Your request is in. We’ll follow up by email. Reference ${shortReference}.`;
+          status.textContent = confirmationReference
+            ? `Your request is in. We’ll follow up by email. Reference ${shortReference}.`
+            : 'Your request is in. Our team will be in touch by email.';
         }
       } else {
         status.textContent = response.message || 'Submission failed. Please try again.';

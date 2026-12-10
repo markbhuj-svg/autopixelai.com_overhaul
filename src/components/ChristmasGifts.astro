@@ -1,0 +1,285 @@
+---
+interface Props {
+  id: string;
+  compact?: boolean;
+}
+
+const { id, compact = false } = Astro.props;
+const gifts = [
+  {
+    number: '01',
+    color: 'red',
+    title: 'Your Very Own Signature Showroom',
+    shortTitle: 'Your Signature Showroom',
+    summary: 'A custom virtual showroom with your dealership’s colours and logo.',
+    description: 'A custom-designed virtual showroom created exclusively for your dealership, featuring your branding, colours and logo.',
+    benefit: 'Give every vehicle in your inventory a professional setting that is uniquely yours.',
+    signoff: 'Designed for you. Gifted by us.',
+  },
+  {
+    number: '02',
+    color: 'green',
+    title: 'Everything Connected for You',
+    shortTitle: 'Setup & Integrations',
+    summary: 'We set up your account and connect your supported dealership platforms.',
+    description: 'Leave the technology to us. Our team will complete your account setup and supported integrations with your existing dealership platforms.',
+    benefit: 'We take care of the technical work so you can focus on selling cars.',
+    signoff: 'Connected for you. Gifted by us.',
+  },
+  {
+    number: '03',
+    color: 'gold',
+    title: 'One Full Month of Vehicle Image Services',
+    shortTitle: 'One Month of Image Services',
+    summary: 'Get a month of vehicle image processing, with AI backgrounds and human quality checks.',
+    description: "Experience AutoPixel AI's professional vehicle image processing, AI-powered background replacement and human quality assurance across your inventory.",
+    benefit: 'Discover the difference a professionally presented inventory can make.',
+    signoff: 'One month of our services. Gifted by us.',
+  },
+];
+---
+
+<div class:list={['christmas-gifts', { 'christmas-gifts-compact': compact }]} id={id} data-christmas-gifts>
+  <div class="gift-grid" role="group" aria-label="Three Christmas gifts">
+    {gifts.map(({ number, color, title, shortTitle, summary, description, benefit, signoff }) => (
+      <div class:list={['gift-card', `gift-${color}`]}>
+        <button class="gift-button" type="button" aria-expanded="false" aria-controls={`${id}-${number}`} disabled>
+          <span class="gift-number">Gift {number}</span>
+          <span class="gift-art" aria-hidden="true">
+            <span class="gift-box"></span>
+            <span class="gift-lid"><span class="gift-bow"></span></span>
+          </span>
+          <span class="gift-action" data-wrap-label>Click to Unwrap</span>
+          <span class="gift-action" data-open-label hidden>Unwrapped</span>
+        </button>
+        <article id={`${id}-${number}`} class="gift-note" hidden data-gift-note>
+          <p class="gift-number">Gift {number}</p>
+          <h3>
+            {!compact && <span class="gift-note-full">{title}</span>}
+            <span class="gift-note-summary">{shortTitle}</span>
+          </h3>
+          <div class="gift-note-copy">
+            {!compact && (
+              <div class="gift-note-full">
+                <p>{description}</p>
+                <p>{benefit}</p>
+              </div>
+            )}
+            <p class="gift-note-summary">{summary}</p>
+          </div>
+          {!compact && <p class="gift-note-full"><strong>{signoff}</strong></p>}
+        </article>
+      </div>
+    ))}
+  </div>
+  <p class="visually-hidden" role="status" data-gift-status></p>
+  <noscript><p class="gift-noscript">Enable JavaScript to unwrap your gifts.</p></noscript>
+</div>
+
+<script>
+  for (const gifts of document.querySelectorAll<HTMLElement>('[data-christmas-gifts]')) {
+    const status = gifts.querySelector<HTMLElement>('[data-gift-status]')!;
+    for (const button of gifts.querySelectorAll<HTMLButtonElement>('button[aria-controls]')) {
+      const note = document.getElementById(button.getAttribute('aria-controls')!)!;
+      button.disabled = false;
+      button.addEventListener('click', () => {
+        note.hidden = false;
+        button.setAttribute('aria-expanded', 'true');
+        button.setAttribute('aria-disabled', 'true');
+        button.querySelector<HTMLElement>('[data-wrap-label]')!.hidden = true;
+        button.querySelector<HTMLElement>('[data-open-label]')!.hidden = false;
+        const number = button.querySelector('.gift-number')?.textContent;
+        status.textContent = `${number} unwrapped. ${note.querySelector('h3')?.innerText}`;
+      }, { once: true });
+    }
+  }
+</script>
+
+<style>
+  .gift-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.65rem clamp(0.45rem, 1.8vw, 1.25rem);
+  }
+  .gift-card {
+    --wrap-color: var(--christmas-red);
+    --wrap-shadow: #641c2a;
+    --ribbon: var(--christmas-gold);
+    --ribbon-shadow: #a9803d;
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+    min-inline-size: 0;
+  }
+  .gift-button {
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    gap: clamp(0.4rem, 1.25vw, 0.85rem);
+    min-inline-size: 0;
+    padding: clamp(0.85rem, 2.4vw, 1.75rem) 0.25rem;
+    border: 1px solid #e8ca8352;
+    border-radius: 0.8rem;
+    background: radial-gradient(ellipse at 50% 63%, #3c4730 0%, transparent 70%), #153329;
+    color: var(--christmas-ivory);
+  }
+  .gift-button:hover, .gift-button[aria-expanded="true"] { border-color: var(--christmas-gold); }
+  .gift-green { --wrap-color: #326b52; --wrap-shadow: var(--christmas-green); }
+  .gift-gold {
+    --wrap-color: var(--christmas-gold);
+    --wrap-shadow: #aa7d36;
+    --ribbon: #b7394f;
+    --ribbon-shadow: #781f33;
+  }
+  .gift-number {
+    color: var(--christmas-gold);
+    font-size: clamp(0.66rem, 1.6vw, 0.8rem);
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+  .gift-art {
+    position: relative;
+    display: block;
+    inline-size: min(83%, 8rem);
+    aspect-ratio: 1 / 0.94;
+    filter: drop-shadow(0 0.65rem 0.45rem #070e0966);
+  }
+  .gift-box, .gift-lid {
+    position: absolute;
+    border-radius: 0.2rem;
+    background:
+      linear-gradient(90deg, transparent 41%, var(--ribbon-shadow) 41%, var(--ribbon) 45% 55%, var(--ribbon-shadow) 59%, transparent 59%),
+      repeating-linear-gradient(135deg, #fff1 0 1px, transparent 1px 7px),
+      linear-gradient(128deg, var(--wrap-color) 35%, var(--wrap-shadow));
+    box-shadow: inset 0 1px #ffffff38, inset 0 -1px #0003;
+  }
+  .gift-box { inset: 43% 6% 4%; }
+  .gift-lid {
+    inset: 33% 1% 50%;
+    transform-origin: 72% 90%;
+    rotate: -3deg;
+  }
+  .gift-bow {
+    position: absolute;
+    inset: -14% 44% auto;
+    block-size: 54%;
+    border-radius: 40%;
+    z-index: 1;
+    background: var(--ribbon);
+  }
+  .gift-bow::before, .gift-bow::after {
+    content: '';
+    position: absolute;
+    inline-size: 270%;
+    block-size: 210%;
+    inset-block-end: 44%;
+    border: clamp(2px, 0.35vw, 5px) solid var(--ribbon);
+    border-radius: 65% 68% 20% 65%;
+    transform-origin: right bottom;
+    rotate: 22deg;
+  }
+  .gift-bow::before { inset-inline-end: 43%; }
+  .gift-bow::after { inset-inline-end: 57%; scale: -1 1; rotate: -22deg; z-index: -1; }
+  [aria-expanded="true"] { cursor: default; }
+  [aria-expanded="true"] .gift-lid { translate: 10% -66%; rotate: 16deg; }
+  .gift-action { color: var(--christmas-ivory); font-size: clamp(0.68rem, 1.8vw, 0.9rem); font-weight: 650; }
+  .gift-note {
+    position: relative;
+    padding: clamp(0.9rem, 2vw, 1.45rem);
+    border-radius: 0.65rem;
+    border-block-start: 3px solid var(--christmas-gold);
+    background: var(--christmas-ivory);
+    color: var(--christmas-green);
+    text-align: start;
+  }
+  .gift-note h3 {
+    font: 700 clamp(1.55rem, 2.2vw, 1.95rem)/1.08 var(--display);
+    text-wrap: pretty;
+  }
+  .gift-note-copy p + p { margin-block-start: 0.55rem; }
+  .gift-note > * + * { margin-block-start: 0.65rem; }
+  .gift-note p:not(.gift-number) { font-size: 0.9rem; }
+  .gift-note .gift-number, .gift-note strong { color: #802235; }
+  .christmas-gifts:not(.christmas-gifts-compact) .gift-note-summary { display: none; }
+  .christmas-gifts-compact .gift-art { inline-size: min(75%, 5rem); }
+  .christmas-gifts-compact .gift-button { padding-block: 0.8rem; gap: 0.4rem; }
+  .christmas-gifts-compact .gift-note h3 { font-size: 1.55rem; }
+  .gift-noscript { margin-block-start: 0.75rem; }
+
+  @media (width > 43rem) {
+    @supports (grid-template-rows: subgrid) {
+      .gift-card {
+        display: grid;
+        grid-row: 1 / span 5;
+        grid-template-rows: subgrid;
+      }
+      .gift-note {
+        display: grid;
+        grid-row: 2 / span 4;
+        grid-template-rows: subgrid;
+        align-items: start;
+      }
+      .gift-note > * + * { margin-block-start: 0; }
+    }
+  }
+
+  @media (max-width: 43rem) {
+    .gift-grid { grid-template-columns: minmax(0, 1fr); }
+    .gift-card {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0;
+      border: 1px solid #e8ca8352;
+      border-radius: 0.7rem;
+    }
+    .gift-card:has(.gift-note:not([hidden])) {
+      grid-template-columns: 5rem minmax(0, 1fr);
+      border-color: #e8ca8390;
+      background: var(--christmas-ivory);
+    }
+    .gift-card .gift-button {
+      grid-template: "art number" auto "art action" auto / 4.1rem minmax(0, 1fr);
+      justify-items: start;
+      align-items: center;
+      row-gap: 0.15rem;
+      column-gap: 0.8rem;
+      padding: 0.5rem 0.8rem;
+      border: 0;
+      border-radius: 0.65rem;
+    }
+    .gift-card .gift-button:focus-visible { outline-offset: 2px; z-index: 1; }
+    .gift-button .gift-number { grid-area: number; align-self: end; }
+    .gift-action { grid-area: action; align-self: start; font-size: 0.78rem; }
+    .gift-card .gift-art { grid-area: art; inline-size: 100%; }
+    .gift-card .gift-button[aria-expanded="true"] {
+      grid-template: "art" auto "number" auto / minmax(0, 1fr);
+      justify-items: center;
+      align-content: center;
+      padding-inline: 0.5rem;
+      border-radius: 0.65rem 0 0 0.65rem;
+    }
+    .gift-button[aria-expanded="true"] .gift-action { display: none; }
+    .gift-note {
+      align-self: center;
+      padding: 0.8rem 0.8rem 0.8rem 0.9rem;
+      border: 0;
+      background: transparent;
+    }
+    .gift-note .gift-number, .gift-note-full { display: none; }
+    .christmas-gifts:not(.christmas-gifts-compact) .gift-note-summary { display: revert; }
+    .gift-note h3, .christmas-gifts-compact .gift-note h3 { font-size: 1.3rem; }
+    .gift-note > * + * { margin-block-start: 0.3rem; }
+    .gift-note p:not(.gift-number) { font-size: 0.83rem; line-height: 1.35; }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .gift-button, .gift-lid { transition: border-color 180ms, translate 320ms, rotate 320ms; }
+    .gift-button:hover .gift-lid { rotate: 2deg; }
+    [aria-expanded="true"]:hover .gift-lid { rotate: 16deg; }
+    .gift-note:not([hidden]) { animation: gift-note-reveal 300ms ease-out both; }
+    @keyframes gift-note-reveal {
+      from { opacity: 0; translate: 0 -0.35rem; }
+    }
+  }
+</style>
