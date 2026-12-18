@@ -2,18 +2,24 @@
 import SiteLayout from '../layouts/SiteLayout.astro';
 import DialogCornerClose from '../components/DialogCornerClose.astro';
 import catalog from '../data/client-showrooms.json';
+import newShowrooms from '../data/client-showrooms-new.json';
 import '../styles/product.css';
+
+const slides = [...newShowrooms, ...catalog.slides].map((slide, index) => ({
+  ...slide,
+  label: `Theme ${String(index + 1).padStart(2, '0')}`,
+}));
 ---
 <SiteLayout title="Showroom Theme Options" description="Browse the complete AutoPixelAI showroom background collection." path="/SeeAll" noindex>
   <section class="product-section">
     <div class="wrap">
       <div class="theme-intro">
         <h1>Choose your showroom background.</h1>
-        <p class="product-lead">Explore {catalog.slides.length} options. Open a preview to see it in detail, then send your preferred theme number to your AutoPixelAI contact.</p>
+        <p class="product-lead">Explore {slides.length} options. Open a preview to see it in detail, then send your preferred theme number to your AutoPixelAI contact.</p>
         <p>We also create custom backgrounds around your dealership’s identity.</p>
       </div>
       <ol class="theme-gallery" aria-label="Showroom backgrounds" role="list">
-        {catalog.slides.map((slide, index) => (
+        {slides.map((slide, index) => (
           <li id={`theme-${index + 1}`}>
             <a class="theme-preview" href={slide.image} aria-label={`Preview ${slide.label}`}>
               <img src={slide.thumbnail} srcset={`${slide.thumbnail} ${slide.thumbnailWidth}w, ${slide.image} ${slide.width}w`}

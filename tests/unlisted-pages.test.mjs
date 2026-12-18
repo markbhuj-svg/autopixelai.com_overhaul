@@ -10,6 +10,7 @@ const robots = 'noindex, nofollow, noimageindex';
 test('restored galleries and inventory retain their complete source sets', async () => {
   const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
   const catalog = JSON.parse(await read('src/data/client-showrooms.json'));
+  const newShowrooms = JSON.parse(await read('src/data/client-showrooms-new.json'));
   const pairs = JSON.parse(await read('src/data/client-comparison.json'));
   const vehicles = JSON.parse(await read('src/data/inventory.json'));
   const showrooms = await read('dist/SeeAll/index.html');
@@ -17,11 +18,15 @@ test('restored galleries and inventory retain their complete source sets', async
   const inventory = await read('dist/vlp/index.html');
   assert.ok(inventory.includes('rel="canonical" href="https://www.autopixelai.com/vlp"'));
   assert.equal(catalog.slides.length, 388);
+  assert.equal(newShowrooms.length, 97);
   assert.equal(pairs.length, 36);
   assert.equal(vehicles.length, 10);
   assert.equal(vehicles.flatMap((vehicle) => vehicle.photos).length, 349);
-  for (const slide of catalog.slides) {
-    assert.ok(showrooms.includes(`>${slide.label}</h2>`));
+  const slides = [...newShowrooms, ...catalog.slides];
+  const galleryCards = [...showrooms.matchAll(/<li id="theme-(\d+)"[^>]*>\s*<a[^>]*href="([^"]+)"[^>]*>.*?<h2[^>]*>(Theme \d+)<\/h2>/gs)];
+  assert.deepEqual(galleryCards.map(([, number, image, label]) => [Number(number), image, label]),
+    slides.map((slide, index) => [index + 1, slide.image, `Theme ${String(index + 1).padStart(2, '0')}`]));
+  for (const slide of slides) {
     for (const path of [slide.image, slide.thumbnail]) {
       assert.ok(showrooms.includes(path));
       await access(new URL(`../dist${path}`, import.meta.url));
@@ -112,7 +117,9 @@ test('production routes preserve redirects and noindex policies', async (t) => {
   assert.equal(photo.status, 200);
   assert.equal(photo.headers.get('x-robots-tag'), robots);
   for (const path of ['/SeeAll', '/ViewAll', '/VLP', '/vlp/vehicle-02/',
-    protectedImage, '/assets/client-showrooms/theme-002-thumb.webp', '/assets/client-comparison/before-1.webp']) {
+    protectedImage, '/assets/client-showrooms/theme-002-thumb.webp',
+    '/assets/client-showrooms/theme-389.webp', '/assets/client-showrooms/theme-485-thumb.webp',
+    '/assets/client-comparison/before-1.webp']) {
     const head = await fetch(base + path, { method: 'HEAD' });
     assert.equal(head.status, 200);
     assert.equal(head.headers.get('x-robots-tag'), robots);
